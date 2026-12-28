@@ -6,7 +6,8 @@ Flugplaner für den Modus **Nuclear Escalation** in War Thunder. Du wählst dein
 
 1. Flugzeug im Forschungsbaum anklicken oder suchen.
 2. Karte, Lage deines Hauptflugfelds, Art der Gegner-SAMs, Match-BR und Spielphase einstellen.
-3. Dem Flugplan rechts folgen. Ein Klick auf eine Stellung berechnet eine Route dorthin.
+3. Unter Bewaffnung „Ungelenkt“ (Standard) oder „Gelenkt“ wählen. Ziele und Routen richten sich danach.
+4. Dem Flugplan rechts folgen. Ein Klick auf eine Stellung berechnet eine Route dorthin.
 
 Zerstörte SAMs lassen sich abhaken, eigene Abschüsse eintragen. Beides ändert die Routen sofort. Der Link in der Adresszeile speichert den ganzen Einsatz.
 

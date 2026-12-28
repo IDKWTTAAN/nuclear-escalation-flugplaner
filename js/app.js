@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=3';
+const VER='?v=4';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -13,11 +13,11 @@ const SYS=[['m192_early','HAWK'],['m192','I-HAWK'],['m901','Patriot'],['samp_t',
 const GK={sarh:'Radar, vom Boden geführt',arh:'Radar, eigener Suchkopf',saclos:'Funkkommando',ir:'Infrarot',gun:'Kanone'};
 const WK={arm:'Anti-Radar-Rakete',glide:'Gleitbombe',gps:'GPS-Bombe',lgb:'Laserbombe',tv:'TV/IR-Bombe',cruise:'Marschflugkörper',agm:'Luft-Boden-Rakete',drag:'Hochwiderstandsbombe',bomb:'Freifallbombe',cluster:'Streubombe',rocket:'Raketen',aam_arh:'Radar, Fire-and-Forget',aam_sarh:'Radar, halbaktiv',aam_ir:'Infrarot',aam_man:'Leitstrahl',asm:'Seezielrakete'};
 const LAY=['50 m über Grund','2500 m','9000 m'],PH=['Early Game','Mid Game','Late Game'];
-let D,M,W,P,S={view:'tree',nation:'usa',p:null,map:'archipelago',side:0,foe:'west',era:8,phase:0,oi:null,mode:0,spawn:null,dead:[],hl:1,layers:{sam:1,air:1,obj:0,near:1,rings:0}};
+let D,M,W,P,S={view:'tree',nation:'usa',p:null,map:'archipelago',side:0,foe:'west',era:8,phase:0,oi:null,mode:0,spawn:null,style:'u',dead:[],hl:1,layers:{sam:1,air:1,obj:0,near:1,rings:0}};
 let kills={},ranks=[],routes=[],heat={},busy=0,seq=0,pinMode=false,over=null,view=null,step=-1,openTip=null,profX=null;
-try{kills=JSON.parse(localStorage.getItem('nefp-kills')||'{}');const o=JSON.parse(localStorage.getItem('nefp')||'{}');for(const k of['nation','map','side','foe','phase'])if(o[k]!=null)S[k]=o[k]}catch(e){}
-const save=()=>{try{localStorage.setItem('nefp-kills',JSON.stringify(kills));localStorage.setItem('nefp',JSON.stringify({nation:S.nation,map:S.map,side:S.side,foe:S.foe,phase:S.phase}))}catch(e){}
-  if(S.p&&S.view==='plan')history.replaceState(null,'','#'+[S.p,S.map,S.side,S.foe,S.era,S.phase,S.oi??''].join('/'));else history.replaceState(null,'',location.pathname+location.search)};
+try{kills=JSON.parse(localStorage.getItem('nefp-kills')||'{}');const o=JSON.parse(localStorage.getItem('nefp')||'{}');for(const k of['nation','map','side','foe','phase','style'])if(o[k]!=null)S[k]=o[k]}catch(e){}
+const save=()=>{try{localStorage.setItem('nefp-kills',JSON.stringify(kills));localStorage.setItem('nefp',JSON.stringify({nation:S.nation,map:S.map,side:S.side,foe:S.foe,phase:S.phase,style:S.style}))}catch(e){}
+  if(S.p&&S.view==='plan')history.replaceState(null,'','#'+[S.p,S.map,S.side,S.foe,S.era,S.phase,S.oi??'',S.style].join('/'));else history.replaceState(null,'',location.pathname+location.search)};
 
 /* ---------- Rechenkern im Hintergrund ---------- */
 const wk=new Worker('js/engine.js'+VER),wait={};let wid=0;
@@ -87,9 +87,9 @@ function weaponsOf(o){const b={};for(const [u] of compo(o))for(const w of D.aa[u
 function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:p.lo?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
 function band(o){const b=[];for(const [u] of compo(o)){const a=D.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
 /* Anti-Radar-Raketen passen nur zu bestimmten Radarbändern, deshalb hängt die SEAD-Beladung vom Ziel ab */
-function loadFor(role,o){const l=P[S.p].lo_;return role==='sead'&&o&&roleOf(o.k)==='sead'&&l['sead'+band(o)]||l[role]}
-function load(role,o){const l=P[S.p].lo_;return loadFor(role,o)||l.cas||l.sead||null}
-function roleArg(role,o){const l=typeof o==='number'?P[S.p].lo_['sead'+o]||load(role):load(role,o);if(!l)return{k:'rocket',w:{},gun:1};const w=l.w.map(([b])=>W[b]).find(w=>!w.k.startsWith('aam'));return w?{k:w.k,w:{r:w.r,l:w.l}}:{k:'rocket',w:{},gun:1}}
+function loadFor(role,o){const l=P[S.p].lo_;if(S.style==='u'&&l['u_'+role])return l['u_'+role];return role==='sead'&&o&&roleOf(o.k)==='sead'&&l['sead'+band(o)]||l[role]}
+function load(role,o){const l=P[S.p].lo_;return loadFor(role,o)||(S.style==='u'?l.u_cas||l.u_depot:null)||l.cas||l.sead||null}
+function roleArg(role,o){const l=typeof o==='number'?(S.style==='u'&&P[S.p].lo_.u_sead)||P[S.p].lo_['sead'+o]||load(role):load(role,o);if(!l)return{k:'rocket',w:{},gun:1};const w=l.w.map(([b])=>W[b]).find(w=>!w.k.startsWith('aam'));return w?{k:w.k,w:{r:w.r,l:w.l}}:{k:'rocket',w:{},gun:1}}
 const roleOf=k=>k==='sam_s'||k==='sam_l'||k==='ewr'?'sead':k==='airfield'||k==='main'?'field':['strong','cover','spaa','mlrs','tbm','coast'].includes(k)?'cas':'depot';
 const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn});
 const LV=r=>r<.4?0:r<1?1:r<2?2:3,LVT=['Gut machbar','Riskant','Sehr riskant','Lass es'];
@@ -108,7 +108,7 @@ async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join()
   }catch(e){if(my===seq){console.error(e);note('Fehler beim Rechnen: '+String(e.message).split('\n')[0])}}}
 const mainLayer=r=>{const d=[0,0,0];r.legs.forEach(l=>{if(!l.ph&&l.seen.length)d[l.l]+=l.d});return d.some(x=>x)?d.indexOf(Math.max(...d)):r.rel.l};
 async function heatFor(l){if(!heat[l])heat[l]=await ask('heat',{st:st(),l});heat.img=null}
-function best(){const p=P[S.p],arm=p.lo_.sead&&W[p.lo_.sead.w[0][0]].k==='arm',ok=ranks.filter(r=>r.risk<1);return ok.find(r=>arm&&r.role==='sead')||ok[0]||[...ranks].sort((a,b)=>a.risk-b.risk)[0]}
+function best(){const p=P[S.p],arm=S.style==='g'&&p.lo_.sead&&W[p.lo_.sead.w[0][0]].k==='arm',ok=ranks.filter(r=>r.risk<1);return ok.find(r=>arm&&r.role==='sead')||ok[0]||[...ranks].sort((a,b)=>a.risk-b.risk)[0]}
 
 /* ---------- Kopfzeile über der Karte ---------- */
 function sel(label,val,opts,fn){return el('label',{},label,el('select',{on:{change:e=>fn(e.target.value)}},opts.map(([v,t])=>el('option',{value:v,selected:String(v)===String(val)},t))))}
@@ -136,7 +136,9 @@ function drawLeft(){const p=P[S.p],o=S.oi!=null?objs()[S.oi]:null,role=S.role&&S
   const blind=[];if(p.rw){const tm=cfg().team;for(const q of objs())if(q.t!==tm&&(q.k==='sam_s'||q.k==='sam_l')&&!p.rw.includes(band(q))){const n=sys(q);if(!blind.includes(n))blind.push(n)}}
   const t=r?r.dist/1000/(p.v0*.85)*60:0,fuel=r?Math.ceil(t*1.35+6):0,fo=[20,30,45,60].find(x=>x>=fuel)||60;
   const kids=[el('div',{class:'hero'},p.hi?el('img',{src:`img/hero/${S.p.toLowerCase()}.webp`,alt:p.f}):null,el('h2',{},p.f),el('dl',{class:'facts'},el('dt',{},'BR (Realistisch)'),el('dd',{},brT(p.br)),el('dt',{},'Tempo im Tiefflug'),el('dd',{},`etwa ${nf(Math.round(p.v0/50)*50)} km/h`),el('dt',{},'Warnung'),el('dd',{},warn,blind.length?el('span',{class:'rd'},`, meldet aber nicht: ${blind.join(', ')}`):null),p.lo?el('dt',{},'Tarnung'):null,p.lo?el('dd',{},'Radar sieht dich deutlich später'):null),el('button',{class:'link',type:'button',style:'margin-top:8px',on:{click:()=>show('tree')}},'Anderes Flugzeug'))];
-  const sec=el('div',{class:'sec'},el('h3',{},'Bewaffnung'),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>{S.role=k;S.roleFor=S.oi;drawLeft()}}},ROLE[k]))));
+  const main=alt?.w.map(([b])=>W[b]).find(w=>!w.k.startsWith('aam')),free=['bomb','drag','cluster','rocket'];
+  const sec=el('div',{class:'sec'},el('h3',{},'Bewaffnung'),el('div',{class:'seg',style:'margin-bottom:10px'},[['u','Ungelenkt'],['g','Gelenkt']].map(([k,t])=>el('button',{type:'button','aria-pressed':String(S.style===k),on:{click:()=>{S.style=k;refresh(1)}}},t))),
+    el('p',{class:'mu',style:'margin-bottom:10px'},S.style==='u'?(main&&!free.includes(main.k)&&role!=='air'?'Dafür hat das Flugzeug nichts Ungelenktes, deshalb hier eine Lenkwaffe.':'Kein Aufschalten: tief rein, ein Durchgang, raus.'):'Bevorzugt Waffen, die nach dem Abschuss allein ins Ziel finden.'),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>{S.role=k;S.roleFor=S.oi;drawLeft()}}},ROLE[k]))));
   if(alt&&alt.w.length){if(!l)sec.append(el('p',{class:'mu',style:'margin-top:8px'},'Dafür hat das Flugzeug nichts Passendes. Die beste Alternative:'));
     sec.append(el('ul',{class:'wl'},alt.w.map(([b,n])=>el('li',{},el('b',{},n+'×'),el('span',{},W[b].n),el('i',{},WK[W[b].k])))));
     if(alt.s.length>1)sec.append(el('div',{class:'pyl','aria-label':'Pylone von links nach rechts'},[...alt.s].sort((a,b)=>b[0]-a[0]).map(([s,b,n,pd])=>el('div',{class:b?(W[b].k.startsWith('aam')?'a':'g'):'t'},el('small',{},s),b?`${n>1?n+'× ':''}${W[b].n}`:pd==='T'?'Zielbehälter':'Behälter'))));
@@ -167,17 +169,18 @@ function legWhy(l,once=new Set()){const O=objs(),t=[],tip=(k,s)=>once.has(k)?'':
 function altT(l){if(l.l0!==l.l)return l.l>l.l0?`steigen auf ${LAY[l.l]}`:`sinken auf ${LAY[l.l]}`;return LAY[l.l]}
 const HD=h=>String(h).padStart(3,'0')+'°';
 function attack(r,o,L,l){const w=l?.w.map(([b,n])=>[W[b],n]).find(([w])=>!w.k.startsWith('aam')),n=w?.[1]||0,nm=w?w[0].n:'Bordkanone',d=km(r.rel.d),t=[],site=o.k==='sam_s'||o.k==='sam_l',R=r.rel;
-  const arh=weaponsOf(o).some(q=>q.k==='arh'),low=R.l===0;
+  const arh=weaponsOf(o).some(q=>q.k==='arh'),low=R.l===0,cc=P[S.p].cc||0,field=o.k==='airfield'||o.k==='main';
   switch(L.gun?'gun':L.k){
     case'arm':t.push(`Kurz auf 200 bis 300 m ziehen, Radar aufschalten und bei ${d} feuern.`);t.push(site?(arh?`Diese Stellung strahlt meist weiter. ${n>=2?'Feuere 2 bis 3 '+nm+' dicht hintereinander, damit eine durchkommt.':'Eine einzelne Rakete wird oft abgefangen.'}`:'Nicht früher schießen: Sie schaltet das Radar vor weit gestarteten Raketen ab. Erst unter etwa 10 km reicht die Flugzeit nicht mehr zum Abschalten.'):'Das Frühwarnradar steht nach 15 Minuten wieder.');break;
     case'glide':case'cruise':t.push(`${low?'Auf 300 bis 500 m hochziehen und':'Ziel markieren und'} bei ${d} ${n>4?'alle '+n+' in einer Welle':'alles in einem Zug'} abwerfen. Dann sofort abdrehen.`);t.push('Eine einzelne Bombe wird abgefangen, viele auf einmal nicht. Die Reichweite hängt stark von Höhe und Tempo ab, achte auf die Anzeige im HUD.');break;
     case'gps':t.push(`Ziel als Punkt markieren, bei ${d} im leichten Steigflug abwerfen und abdrehen. Die Bombe findet allein hin.`);break;
     case'lgb':case'tv':t.push(`Ziel im Behälter aufschalten, bei ${d} abwerfen.`);t.push(L.k==='lgb'?'Laser an lassen, bis die Bombe trifft. Dabei seitlich wegdrehen, nicht aufs Ziel zufliegen.':'Nach dem Abwurf abdrehen.');break;
-    case'agm':t.push(`Kurz hochziehen, aufschalten, bei ${d} feuern und wieder runter.`);t.push(site?'Zuerst das Radar, dann die Werfer.':'Zuerst die Flugabwehr, dann die Fahrzeuge.');break;
-    case'rocket':case'gun':t.push(`Tief anfliegen, 2 km vorher auf 200 m ziehen, flach stechen und ${L.gun?'mit der Kanone':'mit den Raketen'} angreifen. Ein Durchgang, nicht kreisen.`);break;
-    case'bomb':t.push(low?`Ohne Bremsschirm nicht aus 50 m werfen, sonst trifft dich die eigene Explosion. 3 km vorher auf 500 m ziehen, mit CCIP werfen${o.k==='airfield'||o.k==='main'?', als Reihe längs über die Bahn':''}, abtauchen.`:'Mit CCRP im Horizontalflug werfen und abdrehen.');break;
-    case'cluster':t.push('Aus 200 bis 300 m als Reihe über die Stellung legen.');break;
-    default:t.push(`Auf 50 bis 80 m bleiben und ${n>1?'alle '+n:'die Bombe'} mit CCIP als Reihe direkt über dem Ziel abwerfen.`)}
+    case'agm':t.push(`Aus der Deckung kurz hochziehen, aufschalten und bei ${d} feuern.`);t.push(w&&w[0].g==='optical'?'Den Lock brauchst du nur bis zum Abschuss. Danach sofort abdrehen und runter, die Rakete fliegt allein weiter. Wirst du vorher beschossen: abbrechen.':'Achtung: Das Ziel muss bis zum Einschlag markiert bleiben. Nur machen, wenn dich gerade niemand beschießt.');t.push(site?'Zuerst das Radar, dann die Werfer.':'Zuerst die Flugabwehr, dann die Fahrzeuge.');break;
+    case'gun':t.push('Tief anfliegen, 2 km vorher auf 200 m ziehen, flach stechen und mit der Kanone angreifen. Ein Durchgang, nicht kreisen.');break;
+    case'rocket':t.push(`Tief anfliegen, etwa 3 km vorher auf 200 bis 300 m ziehen und flach stechen.`);t.push(`${cc&2?'Den Zielpunkt im HUD (CCIP) aufs Ziel legen':'Ohne Zielrechner etwas über das Ziel halten'} und zwischen 2 und 1 km ${n>8?'in zwei langen Salven':'alles'} abfeuern. Bei 1 km abdrehen, nicht drüberfliegen.`);break;
+    case'bomb':if(low){t.push('Nicht aus 50 m werfen, sonst trifft dich die eigene Explosion. 3 km vorher auf 500 m ziehen und flach stechen.');t.push(`${cc&1?'Mit dem Zielpunkt im HUD (CCIP) werfen':'Ohne Zielrechner spät werfen, wenn das Ziel unter der Nase verschwindet'}${field?', als Reihe längs über die Bahn':n>2?', als kurze Reihe':''}. Dann abtauchen.`)}else t.push(cc&4?'Ziel markieren und mit CCRP im Horizontalflug werfen, dann abdrehen.':'Im flachen Stechflug werfen und abdrehen.');break;
+    case'cluster':t.push('3 km vorher auf 200 bis 300 m ziehen.');t.push(`${cc&1?'Mit CCIP':'Kurz vor dem Ziel'} ${n>2?'alle als Reihe':'alles'} über die Stellung legen. Das deckt viel Fläche ab, du musst nicht genau treffen.`);break;
+    default:t.push(`Auf 50 bis 80 m bleiben, nicht hochziehen. ${cc&1?'Mit CCIP':'Kurz bevor das Ziel unter der Nase verschwindet'} ${n>1?'alle '+n+' als Reihe':'die Bombe'} direkt über dem Ziel abwerfen. Der Bremsschirm gibt dir Zeit wegzukommen.`)}
   if(site){const ls=compo(o).filter(([u])=>/launcher/.test(u)).reduce((a,[,n])=>a+n,0);t.push(`Radar zuerst: Es bringt 100 Punkte, und ohne Radar schießt die Stellung nicht mehr. ${ls?`Die ${ls} Werfer`:'Die Werfer'} bringen je 30. Zerstörte Teile kommen nicht wieder.`)}
   if(o.k==='airfield'||o.k==='main')t.push('Ein zerstörtes Flugfeld bringt 1000 Punkte und einen Startplatz weniger für den Gegner. Rechne mit mehreren Anflügen.');
   if(['fuel','ammo','base'].includes(o.k))t.push('Das Depot wird nach 15 Minuten repariert.');
@@ -306,7 +309,7 @@ pc.addEventListener('pointermove',e=>{const r=routes[S.mode];if(!r)return;const 
   if(!D.maps[S.map])S.map='archipelago';await ask('init',{data:D});
   $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin.`;
   const h=decodeURIComponent(location.hash.slice(1)).split('/');drawLayers();
-  if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');refresh()}
+  if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;if(h[7]==='u'||h[7]==='g')S.style=h[7];M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');refresh()}
   else show('tree');
   document.fonts?.ready.then(draw)
 }catch(e){console.error(e);$('#treeinfo').textContent='Die Daten konnten nicht geladen werden ('+e.message+'). Lade die Seite neu. Lokal geöffnet braucht sie einen kleinen Webserver, zum Beispiel: python -m http.server';}})();
