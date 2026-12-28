@@ -4,7 +4,34 @@ let GA=[],SC={pts:0,ids:[],m:[]};
 try{const g=JSON.parse(localStorage.getItem('nefp-garage')||'[]');if(Array.isArray(g))GA=g;const s=JSON.parse(localStorage.getItem('nefp-score')||'null');if(s&&Array.isArray(s.m))SC=s}catch(e){}
 const gsave=()=>{try{localStorage.setItem('nefp-garage',JSON.stringify(GA));localStorage.setItem('nefp-score',JSON.stringify(SC))}catch(e){}};
 const own=u=>GA.includes(u);
-function toggleOwn(u,on=!own(u)){GA=on?[...new Set([...GA,u])]:GA.filter(x=>x!==u);gsave();if(S.view==='garage')drawGarage()}
+function updateGarageCount(){
+  const badge=$('#garageCount');
+  badge.textContent=GA.length;
+  badge.hidden=!GA.length;
+}
+function updateGarageButton(button){
+  const u=button.dataset.aircraft, stored=own(u);
+  const action=stored?'aus der Garage entfernen':'zur Garage hinzufügen';
+  button.title=button.ariaLabel=P[u].n+' '+action;
+  button.setAttribute('aria-pressed',String(stored));
+  button.textContent=button.classList.contains('gplus')?(stored?'✓':'+'):
+    (stored?'✓ In deiner Garage':'+ Zur Garage hinzufügen');
+}
+function garageButton(u,style){
+  const button=el('button',{type:'button',class:style,'data-aircraft':u,
+    on:{click:event=>{event.stopPropagation();toggleOwn(u)}}});
+  updateGarageButton(button);
+  return button;
+}
+function toggleOwn(u,on=!own(u)){
+  GA=on?[...new Set([...GA,u])]:GA.filter(x=>x!==u);
+  gsave();
+  updateGarageCount();
+  for(const button of $$('button[data-aircraft]')){
+    if(button.dataset.aircraft===u)updateGarageButton(button);
+  }
+  if(S.view==='garage')drawGarage();
+}
 /* Beladung und Werte eines anderen Flugzeugs holen, ohne die Auswahl zu aendern */
 function asPlane(u,fn){const p=S.p,f=S.fam;S.p=u;S.fam=null;try{return fn()}finally{S.p=p;S.fam=f}}
 const worth=(q,O)=>q.score*(O[q.oi].me&&LV(q.risk)<2?1.7:1);
@@ -22,15 +49,15 @@ function advBox(){if(!adv)return null;const O=objs(),sp=O[adv.spawn];if(!sp)retu
   else{if(b.u!==S.p&&(!me||b.top[0].w>me.top[0].w*1.12)){const l=asPlane(b.u,()=>{S.fam=b.top[0].f;return loadFor(b.top[0].role,O[b.top[0].oi])});
       k.push(el('div',{class:'best'},el('img',{src:img(b.u),alt:''}),el('div',{},el('span',{class:'mu'},'Bestes Flugzeug aus deiner Garage'),el('b',{},P[b.u].n),el('span',{},`Ziel: ${oname(O[b.top[0].oi])}`),l?el('span',{class:'mu'},l.w.slice(0,2).map(([w,n])=>`${n}× ${W[w].n}`).join(', ')):null),el('button',{class:'btn pri',type:'button',on:{click:()=>{const q=b.top[0];S.p=b.u;S.force=null;S.role=null;S.spawn=adv.spawn;target(q.oi)}}},'Nehmen')))}
     if(me)k.push(el('p',{class:'mu',style:'margin:10px 0 6px'},`Mit ${P[S.p].n} am besten:`),el('div',{class:'advs'},me.top.map((q,i)=>tgt(S.p,q,i))));
-    if(GA.length<2)k.push(el('p',{class:'mu',style:'margin-top:8px'},'Trag deine Flugzeuge in die ',el('button',{class:'link',type:'button',on:{click:()=>show('garage')}},'Garage'),' ein, dann vergleiche ich sie hier.'))}
+    if(!GA.length)k.push(el('p',{class:'mu',style:'margin-top:8px'},'Trag deine Flugzeuge in die ',el('button',{class:'link',type:'button',on:{click:()=>show('garage')}},'Garage'),' ein, dann vergleiche ich sie hier.'))}
   return el('div',{class:'sec adv',id:'adv'},el('button',{class:'x',type:'button','aria-label':'Vorschlag schließen',on:{click:()=>{adv=null;advN++;drawRight()}}},'×'),...k)}
 function drawAdv(){const a=$('#adv');if(a){const n=advBox();n?a.replaceWith(n):a.remove()}else if(S.tab==='auftrag')drawRight()}
 
 function drawGarage(){const L=GA.filter(u=>P[u]).sort((a,b)=>P[b].br-P[a].br),fits=u=>P[u].lo_&&D.maps[S.map]&&erasFor(P[u].br).includes(S.era);
-  $('#garage').replaceChildren(el('div',{class:'page'},el('h2',{},'Deine Garage'),el('p',{class:'mu'},'Alle Flugzeuge, die du im Spiel besitzt. Beim Klick auf ein eigenes Startfeld vergleicht der Planer sie und schlägt das beste vor. Mit Live kommen geflogene Flugzeuge von selbst dazu.'),
+  $('#garage').replaceChildren(el('div',{class:'page'},el('h2',{},'Deine Garage'),el('p',{class:'mu'},'Wähle auf der Karte ein eigenes Startfeld, um deine Flugzeuge zu vergleichen. Bei aktiver Live-Verbindung werden geflogene Maschinen automatisch gespeichert.'),
     el('div',{class:'gadd'},el('input',{id:'gq',type:'search',placeholder:'Flugzeug hinzufügen, z. B. F-16C',autocomplete:'off','aria-label':'Flugzeug hinzufügen',on:{input:gsearch}}),el('div',{id:'ghits'})),
     L.length?el('div',{class:'gcards'},L.map(u=>{const p=P[u],s=SC.m.filter(m=>m.p===u).reduce((a,m)=>a+m.pts,0);return el('article',{class:'gcard'},el('img',{src:img(u),alt:''}),el('div',{},el('b',{},p.n),el('span',{class:'mu'},`BR ${brT(p.br)}${s?`, ${nf(s)} Punkte geholt`:''}`)),el('div',{class:'row'},p.br>=23&&p.lo_?el('button',{class:'btn pri',type:'button',on:{click:()=>pick(u)}},'Einsatz planen'):el('span',{class:'mu'},'erst ab BR 8.7'),el('button',{class:'btn',type:'button',on:{click:()=>toggleOwn(u,false)}},'Entfernen')))})):el('p',{class:'empty'},'Noch leer. Such oben ein Flugzeug oder tippe im Forschungsbaum auf das Plus.')))}
-function gsearch(){const q=norm($('#gq').value),h=$('#ghits');if(!q){h.replaceChildren();return}h.replaceChildren(...Object.entries(P).filter(([u,p])=>p.br>=23&&!own(u)&&(norm(p.n).includes(q)||norm(p.f).includes(q)||norm(u).includes(q))).sort((a,b)=>a[1].n.length-b[1].n.length).slice(0,8).map(([u,p])=>el('button',{type:'button',on:{click:()=>{toggleOwn(u,true);$('#gq').focus()}}},el('img',{src:img(u),alt:''}),el('span',{},p.n),el('i',{},brT(p.br)))))}
+function gsearch(){const q=norm($('#gq').value),h=$('#ghits');if(!q){h.replaceChildren();return}h.replaceChildren(...Object.entries(P).filter(([u,p])=>p.br>=23&&!own(u)&&(norm(p.n).includes(q)||norm(p.f).includes(q)||norm(u).includes(q))).sort((a,b)=>a[1].n.length-b[1].n.length).slice(0,8).map(([u,p])=>el('button',{type:'button',on:{click:()=>{toggleOwn(u,true);$('#gq').focus()}}},el('img',{src:img(u),alt:''}),el('span',{},p.n),el('i',{},brT(p.br)))));if(!h.childElementCount)h.append(el('p',{class:'mu',role:'status'},'Keine weiteren passenden Flugzeuge ab BR 8.7.'))}
 
 /* ---------- Punkte und Rang ---------- */
 const CAT={radar:['SAM-Radare',100],launcher:['SAM-Werfer',30],ewr:['Frühwarnradare',60],ship:['Schiffe',150],depot:['Depots',80],aa:['Flugabwehr',40],arty:['Artillerie und Raketen',50],tank:['Panzer und Schützenpanzer',25],veh:['Fahrzeuge',15],air:['Flugzeuge',100]};

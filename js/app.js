@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=10';
+const VER='?v=11';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -33,10 +33,10 @@ function note(t){$('#busy').hidden=false;$('#busy').textContent=t}
 /* ---------- Forschungsbaum ---------- */
 const img=u=>`img/planes/${u.toLowerCase()}.webp`;
 function slot(u,arr){const p=P[u],low=p.br<23;
-  const b=el('button',{type:'button',class:`slot ${p.p?'p-'+p.p:''} ${low?'low':''} ${S.p===u?'sel':''} ${arr?'arr':''}`,'aria-disabled':low||null,title:low?`${p.n}: erst ab BR 8.7 im Modus erlaubt`:p.f,on:{click:e=>{e.stopPropagation();if(!low)pick(u)}}},el('img',{src:img(u),alt:'',loading:'lazy'}),el('span',{class:'n'+(p.n.length>14?' lg':'')},p.n),el('span',{class:'b'},brT(p.br)));if(low)return b;const g=el('button',{type:'button',class:'gplus','aria-pressed':String(own(u)),'aria-label':`${p.n} ${own(u)?'aus der Garage nehmen':'in die Garage'}`,title:own(u)?'In deiner Garage':'In die Garage',on:{click:e=>{e.stopPropagation();toggleOwn(u);g.setAttribute('aria-pressed',String(own(u)));g.textContent=own(u)?'✓':'+'}}},own(u)?'✓':'+');return el('div',{class:'sl'+(arr?' arr':'')},b,g)}
+  const b=el('button',{type:'button',class:`slot ${p.p?'p-'+p.p:''} ${low?'low':''} ${S.p===u?'sel':''} ${arr?'arr':''}`,'aria-disabled':low||null,title:low?`${p.n}: erst ab BR 8.7 im Modus erlaubt`:p.f,on:{click:e=>{e.stopPropagation();if(!low)pick(u)}}},el('img',{src:img(u),alt:'',loading:'lazy'}),el('span',{class:'n'+(p.n.length>14?' lg':'')},p.n),el('span',{class:'b'},brT(p.br)));if(low)return b;const g=garageButton(u,'gplus');return el('div',{class:'sl'+(arr?' arr':'')},b,g)}
 function drawTree(){
   $('#nations').replaceChildren(...M.nations.map(n=>el('button',{type:'button',role:'tab','aria-selected':String(n.id===S.nation),on:{click:()=>{S.nation=n.id;save();drawTree();$('.treewrap').scrollTo(0,0)}}},el('img',{src:`img/flags/${n.id}.svg`,alt:''}),NAT[n.id])));
-  $('#treeinfo').textContent='Such dein Flugzeug wie im Spiel. Nuclear Escalation braucht mindestens BR 8.7, darunter ist ausgegraut. Ränge I bis IV fehlen deshalb.';
+  $('#treeinfo').textContent='Ab BR 8.7 spielbar. Wähle ein Flugzeug für den Einsatz oder nutze + für die Garage.';
   const ev=$('#showEvent').checked,n=M.nations.find(q=>q.id===S.nation),vis=it=>it.u.filter(u=>ev||!P[u].h||u===S.p);
   let cols=n.cols.map(c=>c.map(it=>({...it,v:vis(it)})).filter(it=>it.v.length)).filter(c=>c.length);
   const isP=c=>c.every(it=>P[it.v[0]].p);cols=[...cols.filter(c=>!isP(c)),...cols.filter(isP)];
@@ -63,7 +63,7 @@ let hi=0;function search(){const q=norm($('#q').value),h=$('#hits');if(!q){h.hid
 $('#q').addEventListener('input',search);
 $('#q').addEventListener('keydown',e=>{const b=$$('#hits button');if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();b[hi]?.classList.remove('on');hi=Math.max(0,Math.min(b.length-1,hi+(e.key==='ArrowDown'?1:-1)));b[hi]?.classList.add('on');b[hi]?.scrollIntoView({block:'nearest'})}if(e.key==='Enter')b[hi]?.click()});
 $('#showEvent').addEventListener('change',drawTree);
-function show(v){S.view=v;for(const k of['tree','plan','garage','rank'])$('#'+k).hidden=v!==k;$$('#steps button').forEach(b=>{b.toggleAttribute('aria-current',b.dataset.view===v);if(b.dataset.view==='plan')b.disabled=!S.p});if(v==='tree')drawTree();if(v==='garage')drawGarage();if(v==='rank')drawRank();save();if(v==='plan'){resize();if(S.p&&!busy&&!routes.length)refresh()}}
+function show(v){S.view=v;updateGarageCount();for(const k of['tree','plan','garage','rank'])$('#'+k).hidden=v!==k;$$('#steps button').forEach(b=>{b.toggleAttribute('aria-current',b.dataset.view===v);if(b.dataset.view==='plan')b.disabled=!S.p});if(v==='tree')drawTree();if(v==='garage')drawGarage();if(v==='rank')drawRank();save();if(v==='plan'){resize();if(S.p&&!busy&&!routes.length)refresh()}}
 $$('#steps button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));$('#toTree').addEventListener('click',()=>show('tree'));
 $$('#mtabs button').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.p)}));
 function tab(p){$('#plan').dataset.p=p;$$('#mtabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));if(p==='map')resize()}
@@ -149,7 +149,7 @@ function drawLeft(){const p=P[S.p],o=S.oi!=null?objs()[S.oi]:null,role=S.role&&S
   const blind=[];if(p.rw){const tm=cfg().team;for(const q of objs())if(q.t!==tm&&(q.k==='sam_s'||q.k==='sam_l')&&!p.rw.includes(band(q))){const n=sys(q);if(!blind.includes(n))blind.push(n)}}
   const t=r?r.dist/1000/(p.v0*.85)*60:0,fuel=r?Math.ceil(t*1.35+6):0,fo=[20,30,45,60].find(x=>x>=fuel)||60;
   const kids=[el('div',{class:'hero'},p.hi?el('img',{src:`img/hero/${S.p.toLowerCase()}.webp`,alt:p.f}):null,el('h2',{},p.f),el('dl',{class:'facts'},el('dt',{},'BR (Realistisch)'),el('dd',{},brT(p.br)),el('dt',{},'Tempo im Tiefflug'),el('dd',{},`etwa ${nf(Math.round(p.v0/50)*50)} km/h`),el('dt',{},'Warnung'),el('dd',{},warn,blind.length?el('span',{class:'rd'},`, meldet aber nicht: ${blind.join(', ')}`):null),p.lo?el('dt',{},'Tarnung'):null,p.lo?el('dd',{},'Radar sieht dich deutlich später'):null),el('button',{class:'link',type:'button',style:'margin-top:8px',on:{click:()=>show('tree')}},'Anderes Flugzeug'))];
-  const here=o&&role===roleOf(o.k);kids[0].append(el('button',{class:'gbtn',type:'button','aria-pressed':String(own(S.p)),on:{click:()=>{toggleOwn(S.p);drawLeft()}}},own(S.p)?'✓ In deiner Garage':'+ In die Garage'));
+  const here=o&&role===roleOf(o.k);kids[0].append(garageButton(S.p,'gbtn'));
   const sec=el('div',{class:'sec'},el('h3',{},here?`Bewaffnung für ${oname(o)}`:'Bewaffnung'),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>{S.role=k;S.roleFor=S.oi;drawLeft()}}},ROLE[k]))));
   if(alt&&alt.w.length){sec.append(wcards(alt));
     if(alt.s.length>1)sec.append(el('div',{class:'pyl','aria-label':'Pylone von links nach rechts'},[...alt.s].sort((a,b)=>b[0]-a[0]).map(([s,b,n,pd])=>el('div',{class:b?(W[b].k.startsWith('aam')?'a':'g'):'t'},el('small',{},s),b?`${n>1?n+'× ':''}${W[b].n}`:pd==='T'?'Zielbehälter':'Behälter'))));
