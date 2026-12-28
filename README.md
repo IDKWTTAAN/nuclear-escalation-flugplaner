@@ -6,8 +6,20 @@ Flugplaner für den Modus **Nuclear Escalation** in War Thunder. Du wählst dein
 
 1. Flugzeug im Forschungsbaum anklicken oder suchen.
 2. Karte, Lage deines Hauptflugfelds, Art der Gegner-SAMs, Match-BR und Spielphase einstellen.
-3. Unter Bewaffnung „Ungelenkt“ (Standard) oder „Gelenkt“ wählen. Ziele und Routen richten sich danach.
+3. Unter „Waffe für dieses Ziel“ steht die Empfehlung mit Alternativen. Ein Klick rechnet die Route für die andere Waffe.
 4. Dem Flugplan rechts folgen. Ein Klick auf eine Stellung berechnet eine Route dorthin.
+
+## Wo kann ich fliegen?
+
+Die zweite Ansicht färbt die Karte für den Tiefflug grün, gelb, rot und tiefrot. Ein Klick nennt Mindest- und Höchsthöhe, die Stellungen, die dort stören, und das nächste Tal oder Flussbett. Zerstörte Stellungen abhaken, dann färbt sich die Karte neu. An freien Stellen lassen sich eigene Beobachtungen wie Konvoi, Schiff oder SAM eintragen und direkt anfliegen.
+
+Das Gelände ist mit 64 m (kleine Karten) bzw. 128 m Auflösung hinterlegt. Raketen mit eigenem Suchkopf gelten auch hinter Bergen als Gefahr, wenn ein anderes Radar das Flugzeug sieht. Gefahrenwerte sind Schätzungen.
+
+## Live
+
+„Live“ liest die Karte, die War Thunder während eines Gefechts unter `localhost:8111` bereitstellt: eigene Position, sichtbare Fahrzeuge und Flugzeuge. Dafür den Knopf „Flugplaner live“ in die Lesezeichenleiste ziehen, im Gefecht `localhost:8111` öffnen und das Lesezeichen anklicken. Angezeigt wird nur, was auch die Spielkarte zeigt. Die Daten bleiben im Browser.
+
+## Eigene Angaben
 
 Zerstörte SAMs lassen sich abhaken, eigene Abschüsse eintragen. Beides ändert die Routen sofort. Der Link in der Adresszeile speichert den ganzen Einsatz.
 
@@ -16,7 +28,7 @@ Zerstörte SAMs lassen sich abhaken, eigene Abschüsse eintragen. Beides ändert
 | Aus den Spieldaten | Geschätzt |
 |---|---|
 | Positionen und Zusammensetzung aller Stellungen je BR | Risiko einer Route |
-| Reichweiten, Lenkverfahren, 60-m-Grenze für Tiefflug | Wege der gegnerischen Jäger |
+| Reichweiten, Lenkverfahren, Abstände in den Stellungen | Wege der gegnerischen Jäger |
 | Pylone, Waffen, Radarbänder der Anti-Radar-Raketen | Abwurfentfernungen von Bomben |
 | Geländehöhen und Sichtlinien | Aufteilung Flares und Düppel |
 

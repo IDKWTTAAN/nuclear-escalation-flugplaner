@@ -103,7 +103,7 @@ select{background:var(--p2);border:1px solid var(--ln);border-radius:3px;height:
 #zoom{position:absolute;right:10px;top:10px;display:grid;gap:4px}
 #zoom button{width:38px;height:38px;background:#151d23ee;border:1px solid var(--ln);border-radius:4px;font-size:21px;line-height:1}
 #busy{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--am);color:#1b1405;font-weight:600;padding:4px 14px;border-radius:3px}
-#tip{position:absolute;z-index:5;max-width:290px;background:#151d23f5;border:1px solid var(--ln);border-radius:4px;padding:10px 12px;box-shadow:0 10px 26px #0009;pointer-events:none}
+#tip{position:absolute;z-index:5;max-width:320px;background:#151d23f5;border:1px solid var(--ln);border-radius:4px;padding:10px 12px;box-shadow:0 10px 26px #0009;pointer-events:none}
 #tip.open{pointer-events:auto;border-color:var(--am)}
 #tip h3{font-size:18px;margin-bottom:4px}#tip .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 .btn{background:var(--p3);border-radius:3px;padding:6px 11px;font-weight:500}.btn:hover{filter:brightness(1.2)}
@@ -128,6 +128,8 @@ ol.fp p+p{margin-top:4px}
 .tl button{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;gap:0 10px;padding:7px 8px;margin:0 -8px;border-radius:3px}
 .tl button:hover{background:var(--p2)}.tl button[aria-pressed=true]{background:var(--p3);box-shadow:inset 3px 0 0 var(--am)}
 .tl .mu{grid-column:1/-1}
+ul.zl{list-style:none;margin:0;padding:0;display:grid;gap:11px}.zl li{display:flex;gap:11px}.zl i{flex:none;width:16px;border-radius:3px}
+.kl li{display:flex;align-items:center;gap:10px;padding:5px 0}.kl li>span:first-child{flex:1}
 ul.x{margin:0;padding-left:19px}ul.x li{margin-bottom:6px}
 #foot{flex:none;padding:7px 16px;background:var(--p1);border-top:1px solid var(--ln);color:var(--mu);font-size:14px}
 #foot a{color:var(--tx)}
@@ -144,3 +146,5 @@ ul.x{margin:0;padding-left:19px}ul.x li{margin-bottom:6px}
 }
 @media(max-width:520px){#steps button:first-child{display:none}.brand b{font-size:17px}}
 @media(prefers-reduced-motion:no-preference){#hits button,.slot{transition:filter .12s}}
+
+.kl li>.btn{width:auto!important;flex:none}.lv-h{margin:8px 0;padding-left:20px;display:grid;gap:9px}.lv-h a.btn{display:inline-block;text-decoration:none;margin-top:4px;cursor:grab}

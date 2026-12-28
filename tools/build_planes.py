@@ -79,16 +79,21 @@ def weapon(blk,depth=0):
     W[b]=dict(n=n,k=k,g=gu or '',m=round(mass),e=round(tnt,1),r=round(rng),**({'l':round(o['_low'])} if '_low' in o else {}),**({'bd':bd} if bd else {}))
     return (b,1)
 # --- Bewertung je Einsatzart -------------------------------------------------
-STYLE='g'  # 'u' = nur ungelenkt, 'g' = gelenkt
-FREE={'bomb','drag','cluster','rocket'}
+STYLE=''  # Waffenfamilie, auf die sich die Hauptwaffe beschraenkt
 MANUAL=re.compile(r'agm_12|as_?20|as_?30|kh_?23|nord|kh_?66|yasser|bullpup',re.I)
+def family(b):
+    w=W[b]; k=w['k']; g=w['g'] not in('','unguided')
+    if k=='arm': return 'arm'
+    if k=='asm': return 'asm'
+    if k in('glide','gps','cruise'): return 'ff'
+    if k=='rocket': return 'las' if g or MANUAL.search(b) else 'rak'
+    if k in('bomb','drag','cluster'): return 'ff' if g else 'bom'
+    if k=='agm': return 'agm' if w['g']=='optical' or 'radar' in w['g'] else 'las'
+    if k in('lgb','tv'): return 'las'
+    return ''
 def val(b,n,role,era):
-    w=W[b]; k=w['k']; e=w['e']; r=w['r']
-    if role!='air' and STYLE=='u' and (k not in FREE or w['g'] not in('','unguided') or MANUAL.search(b)): return 0
-    # Waffen, bei denen man den Lock oder Laser halten muss, zaehlen weniger
-    hold={'agm':.55 if w['g']=='optical' else .4,'lgb':.5,'tv':.6}.get(k,1) if role!='air' else 1
-    if role!='air' and STYLE=='g' and k in FREE and w['g'] in('','unguided'): hold=.25
-    return hold*val0(b,n,role,era)
+    if role!='air' and STYLE and family(b)!=STYLE: return 0
+    return val0(b,n,role,era)
 def val0(b,n,role,era):
     w=W[b]; k=w['k']; e=w['e']; r=w['r']
     if k in('nuke','fire'): return 0
@@ -104,9 +109,11 @@ def val0(b,n,role,era):
         m={'gps':1.15,'glide':1.15,'lgb':1.05,'tv':1.05,'drag':1.1,'bomb':1.0,'cruise':1.1,'agm':.6,'rocket':.4,'cluster':.4}.get(k,0)
         return e*n*m
     if role=='cas':
-        if STYLE=='u': return {'rocket':20 if w['m']<60 else 26,'cluster':11,'drag':7,'bomb':5}.get(k,0)*(n if w['m']>=60 else n*.3)**.9
         s={'agm':(30 if r>=7000 else 16),'glide':17 if w['m']<220 else 13,'cluster':11,'lgb':12,'gps':8,'tv':12,'drag':5,'bomb':4.5,'rocket':1.0 if w['m']<60 else 4,'cruise':12}.get(k,0)
         return s*(n if w['m']>=60 else n*.3)**.9
+    if role=='sea':
+        s={'asm':60+min(r,150000)/5000,'agm':16,'tv':12,'lgb':12,'bomb':5,'drag':5,'rocket':.5 if w['m']<60 else 5}.get(k,0)
+        return s*(min(e,480)/100)**.5*(n if w['m']>=60 else n*.3)**.8
     if role=='air':
         return n*{'aam_arh':10+min(r,100000)/15000,'aam_sarh':5.5,'aam_ir':4+min(r,20000)/8000+irq(w['n']),'aam_man':1}.get(k,0)
     return 0
@@ -188,8 +195,11 @@ def loadout(slots,lim,role,era=0):
             if got: break
         if not pick: return None
         # Selbstschutz: Luft-Luft-Raketen auf freie Pylone (hoechstens 6)
-        aams(slots,pick,put,total,6)
-        if role!='sead':
+        aams(slots,pick,put,total,4)
+        global STYLE
+        old=STYLE
+        if role=='sead' and STYLE!='rak': STYLE='rak'  # nach dem Radar bleiben die Werfer, dafuer Raketen
+        if True:
             # Zweitwaffe: restliche Pylone mit Strike-Waffen fuellen
             for s in slots:
                 if s in pick: continue
@@ -199,6 +209,7 @@ def loadout(slots,lim,role,era=0):
     else:
         aams(slots,pick,put,total,16)
         if not total(isA): return None
+    if role!='air': STYLE=old
     # Zielbehaelter mitnehmen, wenn noch Platz ist
     kinds={W[b]['k'] for p in pick.values() for b,n in p['w']}
     if role!='air' and not any(p['pod'] for p in pick.values()) and kinds&{'agm','lgb','tv','gps','glide'}:
@@ -308,26 +319,32 @@ def plane(u,sh):
                 if 'esm' in s['blk'].lower(): esm=True
                 rwr=True; bands|={int(k[4:]) for k in z if re.fullmatch(r'band\d+',k) and z[k]}
             if z.get('type')=='mlws': maw=True
+        if (x.get('AvailableControls') or {}).get('hasManeuverabilityMode') is True: d['mm']=1
         if rwr: d['rw']=sorted(bands)
         if maw or any('_maw' in str(q) for q in [json.dumps(f.get('commonWeapons') or {})]): d['maw']=1
         rcs=find(f,'radarCrossSectionAspectMultFront')
         if rcs is not None and rcs<.2: d['lo']=1
         lo={}
-        for role in('depot','field','cas','air'):
-            r=loadout(slots,lim,role)
-            if r and r['w'] and sum(val(b,q,role,0) for b,q in r['w'])>0: lo[role]=r
-        for band in(8,6,5): # Feuerleitradare: 8 HAWK/Buk/S-300/SAMP-T, 6 S-75/Patriot/Buk-M3, 5 Chu-SAM/Fruehwarnung
-            r=loadout(slots,lim,'sead',band)
-            if r and r['w'] and val(r['w'][0][0],r['w'][0][1],'sead',band)>0 and (band==8 or r['w']!=lo['sead']['w']): lo['sead' if band==8 else f'sead{band}']=r
         global STYLE
-        STYLE='u'
-        for role in('sead','depot','field','cas'):
-            r=loadout(slots,lim,role)
-            if r and r['w'] and val(r['w'][0][0],r['w'][0][1],role,0)>0: lo['u_'+role]=r
-        STYLE='g'
+        STYLE=''
+        r=loadout(slots,lim,'air')
+        if r and r['w']: lo['air']=r
+        for fam in('arm','ff','rak','bom','agm','las','asm'):
+            for role in(('sead8','sead6','sead5') if fam=='arm' else ('sea',) if fam=='asm' else ('sead','cas','depot','field') if fam=='ff' else ('sead','cas','depot','field','sea')):
+                STYLE=fam; band=int(role[4:] or 0) if role.startswith('sead') else 0
+                r=loadout(slots,lim,role[:4] if band else role,band)
+                if r and r['w']:
+                    r['w'].sort(key=lambda x:family(x[0])!=fam)
+                    if family(r['w'][0][0])==fam: lo[fam+'_'+role]=r
+        STYLE=''
         cc=(1 if f.get('haveCCIPForBombs') else 0)|(2 if f.get('haveCCIPForRocket') else 0)|(4 if f.get('haveCCRPForBombs') else 0)
         d['cc']=cc
         for r in lo.values(): r['mods']=[MN.get('modification/'+m) or MN.get(m) or m for m in r['mods']]
+        seen={}
+        for k_ in list(lo):
+            q=json.dumps(lo[k_],sort_keys=True)
+            if q in seen: lo[k_]=seen[q]
+            else: seen[q]=k_
         d['lo_']=lo
     planes[u]=d
     im=DM+f'/atlases.vromfs.bin_u/units/{u}.png'; g=next((q for q in(im,im.lower()) if os.path.exists(q)),None)

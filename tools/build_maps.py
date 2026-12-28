@@ -57,7 +57,15 @@ for u,v in specs.items():
             bd=find(q,'band'); bd=bd if isinstance(bd,list) else [bd]
             (sb if k=='search' else tb).update(z for z in bd if isinstance(z,int) and z>0)
     aa[u.lower()]=dict(n=(names.get(u.lower()+'_1') or names.get(u.lower()+'_0') or u).replace('\u200b',''),t=v['unit_type'],w=list(best.values()),tb=sorted(tb),sb=sorted(sb))
+clean=lambda u:re.sub('[\u2400-\u25ff\ue000-\uf8ff\u200b]','',names.get(u+'_1') or names.get(u+'_0') or u).strip()
 kinds=[('airfield_main','main'),('airfield','airfield'),('fuel_storage','fuel'),('ammo_storage','ammo'),('short_sam','sam_s'),('long_sam','sam_l'),('longrange_radar_place',None),('longrange_radar','ewr'),('sam_cover','cover'),('spaa_cover','spaa'),('strongpoint','strong'),('coastal','coast'),('aircraftcarrier','ship'),('destroyer','ship'),('frigate','ship'),('mlrs','mlrs'),('tactical_missile','tbm'),('base','base')]
+def spread(us):
+    # mittlerer Abstand der Einheiten vom naechsten Radar bzw. Schwerpunkt, in m
+    p=[(u['local_pos'][0],u['local_pos'][2],'radar' in u['name'].lower() or 'fcs' in u['name'].lower()) for u in us if u.get('local_pos') and re.search('ai_sam|launcher|fcs|radar',u['name'].lower())]
+    if len(p)<3: return 0
+    c=[q for q in p if q[2]] or [(sum(q[0] for q in p)/len(p),sum(q[1] for q in p)/len(p),1)]
+    d=sorted(min(((q[0]-r[0])**2+(q[1]-r[1])**2)**.5 for r in c) for q in p if not q[2]) or [0]
+    return round(d[len(d)//2])
 comps=[];ci={}
 out={}
 used=set()
@@ -66,12 +74,12 @@ for mid,(suf,img,hm,meta,mis,label) in MAPS.items():
     enc=M['height_encoding']
     a=np.asarray(Image.open(REF+'/'+hm).convert('RGB')).astype(np.float32)
     h=(a[...,0]*256+a[...,1])*enc['step_m']+enc['min_m']
-    n=1024; f=h.shape[0]//n
-    # Maximum je Zelle: Bergkaemme duerfen beim Verkleinern nicht verschwinden
-    hx=h.reshape(n,f,n,f).max(axis=(1,3)); hm_=h.reshape(n,f,n,f).mean(axis=(1,3)); hh=np.maximum(hx*.5+hm_*.5,0)
+    # 2048 Zellen (64 m bzw. 128 m), Mittelwert: Flussbetten sollen erhalten bleiben
+    n=2048; f=h.shape[0]//n
+    hm_=h.reshape(n,f,n,f).mean(axis=(1,3)); hh=np.maximum(hm_,0)
     q=np.clip(np.round(hh),0,65535).astype(np.uint16)
     rgb=np.zeros((n,n,3),np.uint8); rgb[...,0]=q>>8; rgb[...,1]=q&255; rgb[...,2]=(hm_<=M['water_level_m']+.3)*255
-    Image.fromarray(rgb).save(f'{OUT}/data/h_{mid}.png')
+    Image.fromarray(rgb).save(f'{OUT}/data/h_{mid}.webp',lossless=True,method=4)
     Image.open(REF+'/'+img).convert('RGB').resize((2048,2048),Image.LANCZOS).save(f'{OUT}/img/maps/{mid}.webp',quality=80,method=6)
     mj=json.load(open(f'{DM}/mis.vromfs.bin_u/gamedata/missions/cta/planes/nuclear_escalation/{mis}_nuclear_escalation_tdm.blkx'))
     tm=mj['areas']['battlearea']['tm']; ba=[tm[3][0]-tm[0][0]/2,tm[3][2]-tm[2][2]/2,tm[3][0]+tm[0][0]/2,tm[3][2]+tm[2][2]/2]
@@ -94,7 +102,18 @@ for mid,(suf,img,hm,meta,mis,label) in MAPS.items():
                 key=json.dumps(sorted(c.items()))
                 if key not in ci: ci[key]=len(comps); comps.append(sorted(c.items()))
                 era.append(ci[key])
+            sp=[spread(o['units_by_era'].get(e,[])) for e in ERAS] if k in('sam_s','sam_l') else None
+            vh=[]
+            if k=='strong':
+                for e in ERAS:
+                    c={}
+                    for u in o['units_by_era'].get(e,[]):
+                        un=u['name'].lower()
+                        if not(un in aa and aa[un]['w']): c[clean(un)]=max(c.get(clean(un),0),u.get('count',1))
+                    vh.append([[a_,b_] for a_,b_ in c.items()])
             r=dict(k=k,t=o['team'],i=int(re.findall(r'\d+',nm)[0]) if re.findall(r'\d+',nm) else 0,x=round(o['world_pos'][0]),z=round(o['world_pos'][2]),e=era)
+            if sp and any(sp): r['sp']=sp
+            if any(vh): r['vh']=vh
             if o.get('runways'): r['rw']=[[round(q['start'][0]),round(q['start'][2]),round(q['end'][0]),round(q['end'][2])] for q in o['runways'][:2]]
             if k=='ship': r['c']=nm.split('_')[0]
             if o.get('route'): r['p']=[[round(p['world_pos'][0]),round(p['world_pos'][2])] for p in o['route']['points']]
