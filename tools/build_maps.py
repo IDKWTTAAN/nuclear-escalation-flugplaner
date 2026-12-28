@@ -90,7 +90,7 @@ for mid,(suf,img,hm,meta,mis,label) in MAPS.items():
                     un=u['name'].lower()
                     if u.get('unplaced') : pass
                     if un in aa and (aa[un]['w'] or k in('sam_s','sam_l','ewr','mlrs','tbm','coast')):
-                        c[un]=c.get(un,0)+u.get('count',1); used.add(un)
+                        c[un]=max(c.get(un,0),u.get('count',1)); used.add(un)
                 key=json.dumps(sorted(c.items()))
                 if key not in ci: ci[key]=len(comps); comps.append(sorted(c.items()))
                 era.append(ci[key])

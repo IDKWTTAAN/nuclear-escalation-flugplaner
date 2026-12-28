@@ -176,7 +176,7 @@ function attack(r,o,L,l){const w=l?.w.map(([b,n])=>[W[b],n]).find(([w])=>!w.k.st
     case'bomb':t.push(low?`Ohne Bremsschirm nicht aus 50 m werfen, sonst trifft dich die eigene Explosion. 3 km vorher auf 500 m ziehen, mit CCIP werfen${o.k==='airfield'||o.k==='main'?', als Reihe längs über die Bahn':''}, abtauchen.`:'Mit CCRP im Horizontalflug werfen und abdrehen.');break;
     case'cluster':t.push('Aus 200 bis 300 m als Reihe über die Stellung legen.');break;
     default:t.push(`Auf 50 bis 80 m bleiben und ${n>1?'alle '+n:'die Bombe'} mit CCIP als Reihe direkt über dem Ziel abwerfen.`)}
-  if(site){const ls=compo(o).filter(([u])=>/launcher/.test(u)).reduce((a,[,n])=>a+n,0);t.push(`Das Radar bringt 100 Punkte und legt die Stellung still, ${ls?`die ${ls} Werfer je 30. `:'die Werfer je 30. '}Sie kommt nicht wieder.`)}
+  if(site){const ls=compo(o).filter(([u])=>/launcher/.test(u)).reduce((a,[,n])=>a+n,0);t.push(`Radar zuerst: Es bringt 100 Punkte, und ohne Radar schießt die Stellung nicht mehr. ${ls?`Die ${ls} Werfer`:'Die Werfer'} bringen je 30. Zerstörte Teile kommen nicht wieder.`)}
   if(o.k==='airfield'||o.k==='main')t.push('Ein zerstörtes Flugfeld bringt 1000 Punkte und einen Startplatz weniger für den Gegner. Rechne mit mehreren Anflügen.');
   if(['fuel','ammo','base'].includes(o.k))t.push('Das Depot wird nach 15 Minuten repariert.');
   return{h:`${nm} auf ${oname(o)}`,t}}
