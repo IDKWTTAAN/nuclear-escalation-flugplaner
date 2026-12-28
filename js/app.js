@@ -1,0 +1,310 @@
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
+const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
+const brOf=r=>1+Math.floor(r/3)+[0,.3,.7][r%3],brT=r=>brOf(r).toFixed(1);
+const ROM=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const NAT={usa:'USA',germany:'Deutschland',ussr:'UdSSR',britain:'Großbritannien',japan:'Japan',china:'China',italy:'Italien',france:'Frankreich',sweden:'Schweden',israel:'Israel'};
+const ROLE={sead:'SAM-Stellung',depot:'Depots',field:'Flugfeld',cas:'Frontziele',air:'Luftkampf'};
+const KIND={main:'Hauptflugfeld',airfield:'Flugfeld',fuel:'Treibstofflager',ammo:'Munitionslager',base:'Fahrzeugdepot',strong:'Stützpunkt',sam_s:'SAM',sam_l:'SAM',ewr:'Frühwarnradar',cover:'Nahbereichsabwehr',spaa:'Nahbereichsabwehr',coast:'Küstenbatterie',mlrs:'Raketenartillerie',tbm:'Boden-Boden-Rakete',ship:'Kriegsschiff'};
+const SYS=[['m192_early','HAWK'],['m192','I-HAWK'],['m901','Patriot'],['samp_t','SAMP/T'],['chusam','Chu-SAM'],['5p85se','S-300PS'],['s_75','S-75'],['9a310m1','Buk-M1'],['9a310','Buk'],['buk_m3','Buk-M3']];
+const GK={sarh:'Radar, vom Boden geführt',arh:'Radar, eigener Suchkopf',saclos:'Funkkommando',ir:'Infrarot',gun:'Kanone'};
+const WK={arm:'Anti-Radar-Rakete',glide:'Gleitbombe',gps:'GPS-Bombe',lgb:'Laserbombe',tv:'TV/IR-Bombe',cruise:'Marschflugkörper',agm:'Luft-Boden-Rakete',drag:'Hochwiderstandsbombe',bomb:'Freifallbombe',cluster:'Streubombe',rocket:'Raketen',aam_arh:'Radar, Fire-and-Forget',aam_sarh:'Radar, halbaktiv',aam_ir:'Infrarot',aam_man:'Leitstrahl',asm:'Seezielrakete'};
+const LAY=['50 m über Grund','2500 m','9000 m'],PH=['Early Game','Mid Game','Late Game'];
+let D,M,W,P,S={view:'tree',nation:'usa',p:null,map:'archipelago',side:0,foe:'west',era:8,phase:0,oi:null,mode:0,spawn:null,dead:[],hl:1,layers:{sam:1,air:1,obj:0,near:1,rings:0}};
+let kills={},ranks=[],routes=[],heat={},busy=0,seq=0,pinMode=false,over=null,view=null,step=-1,openTip=null,profX=null;
+try{kills=JSON.parse(localStorage.getItem('nefp-kills')||'{}');const o=JSON.parse(localStorage.getItem('nefp')||'{}');for(const k of['nation','map','side','foe','phase'])if(o[k]!=null)S[k]=o[k]}catch(e){}
+const save=()=>{try{localStorage.setItem('nefp-kills',JSON.stringify(kills));localStorage.setItem('nefp',JSON.stringify({nation:S.nation,map:S.map,side:S.side,foe:S.foe,phase:S.phase}))}catch(e){}
+  if(S.p&&S.view==='plan')history.replaceState(null,'','#'+[S.p,S.map,S.side,S.foe,S.era,S.phase,S.oi??''].join('/'));else history.replaceState(null,'',location.pathname+location.search)};
+
+/* ---------- Rechenkern im Hintergrund ---------- */
+const wk=new Worker('js/engine.js'),wait={};let wid=0;
+wk.onmessage=e=>{const w=wait[e.data.id];delete wait[e.data.id];e.data.err?w[1](new Error(e.data.err)):w[0](e.data.r)};
+wk.onerror=e=>note('Der Routenrechner konnte nicht starten: '+e.message);
+const ask=(op,a={})=>new Promise((r,j)=>{const id=++wid;wait[id]=[r,j];wk.postMessage({op,id_:id,...a})});
+const loaded={},imgs={};
+function loadImg(src){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('Bild fehlt: '+src));i.src=src})}
+async function needMap(id){return loaded[id]||=(async()=>{const [h,i]=await Promise.all([loadImg(`data/h_${id}.png`),loadImg(`img/maps/${id}.webp`)]);imgs[id]=i;
+  const c=el('canvas',{width:1024,height:1024}),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(h,0,0);await ask('map',{id,rgba:x.getImageData(0,0,1024,1024).data})})()}
+function note(t){$('#busy').hidden=false;$('#busy').textContent=t}
+
+/* ---------- Forschungsbaum ---------- */
+const img=u=>`img/planes/${u.toLowerCase()}.webp`;
+function slot(u,arr){const p=P[u],low=p.br<23;
+  const b=el('button',{type:'button',class:`slot ${p.p?'p-'+p.p:''} ${low?'low':''} ${S.p===u?'sel':''} ${arr?'arr':''}`,'aria-disabled':low||null,title:low?`${p.n}: erst ab BR 8.7 im Modus erlaubt`:p.f,on:{click:e=>{e.stopPropagation();if(!low)pick(u)}}},el('img',{src:img(u),alt:'',loading:'lazy'}),el('span',{class:'n'+(p.n.length>14?' lg':'')},p.n),el('span',{class:'b'},brT(p.br)));return b}
+function drawTree(){
+  $('#nations').replaceChildren(...M.nations.map(n=>el('button',{type:'button',role:'tab','aria-selected':String(n.id===S.nation),on:{click:()=>{S.nation=n.id;save();drawTree();$('.treewrap').scrollTo(0,0)}}},el('img',{src:`img/flags/${n.id}.svg`,alt:''}),NAT[n.id])));
+  $('#treeinfo').textContent='Such dein Flugzeug wie im Spiel. Nuclear Escalation braucht mindestens BR 8.7, darunter ist ausgegraut. Ränge I bis IV fehlen deshalb.';
+  const ev=$('#showEvent').checked,n=M.nations.find(q=>q.id===S.nation),vis=it=>it.u.filter(u=>ev||!P[u].h||u===S.p);
+  let cols=n.cols.map(c=>c.map(it=>({...it,v:vis(it)})).filter(it=>it.v.length)).filter(c=>c.length);
+  const isP=c=>c.every(it=>P[it.v[0]].p);cols=[...cols.filter(c=>!isP(c)),...cols.filter(isP)];
+  // Premium-Spalten mit vielen Flugzeugen je Rang auf mehrere Spalten verteilen
+  const out=[];for(const c of cols){if(!isP(c)){out.push([c,0]);continue}const parts=[];const cnt={};for(const it of c){const i=Math.floor((cnt[it.rk]=(cnt[it.rk]||0)+1,cnt[it.rk]-1)/4);(parts[i]||=[]).push(it)}parts.forEach(p=>out.push([p,1]))}
+  const rks=[...new Set(out.flatMap(([c])=>c.map(i=>i.rk)))].sort((a,b)=>a-b),g=$('#grid');
+  g.style.gridTemplateColumns=`52px repeat(${out.length},170px)`;const ch=[];let seenPr=false;
+  for(const r of rks){ch.push(el('div',{class:'rk'},ROM[r]));seenPr=false;
+    out.forEach(([c,pr],ci)=>{const cell=el('div',{class:`cell ${pr?'pr':''} ${pr&&!seenPr?'pr1':''}`});if(pr)seenPr=true;
+      c.forEach((it,i)=>{if(it.rk!==r)return;const arr=!pr&&i>0&&!it.x;
+        if(it.v.length===1)return cell.append(slot(it.v[0],arr));
+        const ps=it.v.map(u=>P[u]),b=el('button',{type:'button',class:`slot grp ${ps[0].p?'p-'+ps[0].p:''} ${ps.every(p=>p.br<23)?'low':''} ${it.v.includes(S.p)?'sel':''} ${arr?'arr':''}`,'aria-haspopup':'true',on:{click:e=>{e.stopPropagation();openGroup(b,it)}}},el('img',{src:img(it.i||it.v[0]),alt:'',loading:'lazy'}),el('span',{class:'n'},it.g),el('span',{class:'b'},[...new Set([Math.min(...ps.map(p=>p.br)),Math.max(...ps.map(p=>p.br))])].map(brT).join('–')));cell.append(b)});ch.push(cell)})}
+  g.replaceChildren(...ch);
+}
+function openGroup(b,it){$('.gopen')?.remove();const g=$('#grid'),r=b.getBoundingClientRect(),q=g.getBoundingClientRect();
+  const d=el('div',{class:'gopen',style:`left:${r.left-q.left-10}px;top:${r.top-q.top-10}px`},it.v.map(u=>slot(u)));g.append(d);$('button',d).focus()}
+document.addEventListener('click',e=>{if(!e.target.closest('.gopen'))$('.gopen')?.remove();if(!e.target.closest('.search'))$('#hits').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('.gopen')?.remove();$('#hits').hidden=true;closeTip();setPin(false)}});
+const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'');
+let hi=0;function search(){const q=norm($('#q').value),h=$('#hits');if(!q){h.hidden=true;return}
+  const nat={};M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.forEach(u=>nat[u]=n.id)));
+  const r=Object.entries(P).filter(([u,p])=>p.br>=23&&(norm(p.f).includes(q)||norm(p.n).includes(q)||norm(u).includes(q))).sort((a,b)=>(norm(a[1].n).indexOf(q)&&1)-(norm(b[1].n).indexOf(q)&&1)||a[1].n.length-b[1].n.length).slice(0,12);hi=0;
+  h.replaceChildren(...(r.length?r.map(([u,p],i)=>el('button',{type:'button',class:i?'':'on',on:{click:()=>{S.nation=nat[u];$('#q').value='';h.hidden=true;pick(u)}}},el('img',{src:img(u),alt:''}),el('span',{},p.n,el('i',{},` ${NAT[nat[u]]}`)),el('i',{},brT(p.br)))):[el('p',{},'Kein Flugzeug ab BR 8.7 mit diesem Namen.')]));h.hidden=false}
+$('#q').addEventListener('input',search);
+$('#q').addEventListener('keydown',e=>{const b=$$('#hits button');if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();b[hi]?.classList.remove('on');hi=Math.max(0,Math.min(b.length-1,hi+(e.key==='ArrowDown'?1:-1)));b[hi]?.classList.add('on');b[hi]?.scrollIntoView({block:'nearest'})}if(e.key==='Enter')b[hi]?.click()});
+$('#showEvent').addEventListener('change',drawTree);
+function show(v){S.view=v;$('#tree').hidden=v!=='tree';$('#plan').hidden=v!=='plan';$$('#steps button').forEach(b=>{b.toggleAttribute('aria-current',b.dataset.view===v);if(b.dataset.view==='plan')b.disabled=!S.p});if(v==='tree')drawTree();save();if(v==='plan')resize()}
+$$('#steps button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));$('#toTree').addEventListener('click',()=>show('tree'));
+$$('#mtabs button').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.p)}));
+function tab(p){$('#plan').dataset.p=p;$$('#mtabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));if(p==='map')resize()}
+function pick(u){const ch=S.p!==u;S.p=u;if(ch){S.era=eraOf(P[u].br);S.oi=null;S.mode=0}$('.gopen')?.remove();show('plan');tab('map');refresh()}
+
+/* ---------- Einsatzdaten ---------- */
+const eraOf=r=>D.eras.findIndex(([a,b])=>r>=a&&r<=b);
+const eraBR=i=>{const [a,b]=D.eras[i],lo=Math.max(a,23);return lo>=b?brT(lo):`${brT(lo)}–${b>=50?'max':brT(b)}`};
+function erasFor(br){return D.eras.map((e,i)=>i).filter(i=>D.eras[i][1]>=br-3&&D.eras[i][0]<=br+3&&D.eras[i][1]>=23)}
+/* Gegner-Ausrüstung "ost" = Team 1. Variante so wählen, dass das eigene Hauptfeld auf der gewählten Seite liegt */
+function cfg(){const team=S.foe==='ost'?2:1,mp=D.maps[S.map];const loc=v=>mp.v[v].find(o=>o.k==='main'&&o.t===team);const a=loc('a'),sides=sideList();const v=Math.hypot(a.x-sides[S.side].x,a.z-sides[S.side].z)<5000?'a':'b';return{team,variant:v}}
+function sideList(){const v=D.maps[S.map].v.a,m=[1,2].map(t=>v.find(o=>o.k==='main'&&o.t===t));const [a,b]=m;return[{x:a.x,z:a.z,n:comp(a.x-b.x,a.z-b.z)},{x:b.x,z:b.z,n:comp(b.x-a.x,b.z-a.z)}]}
+const comp=(dx,dz,long=1)=>(long?['Norden','Nordosten','Osten','Südosten','Süden','Südwesten','Westen','Nordwesten']:['N','NO','O','SO','S','SW','W','NW'])[Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*8)%8];
+const objs=()=>D.maps[S.map].v[cfg().variant];
+const killKey=()=>[S.map,S.side,S.phase].join('|');
+const compo=o=>D.comps[o.e[S.era]];
+function sys(o){for(const [u] of compo(o))for(const [k,n] of SYS)if(u.includes(k))return n;return null}
+function shortUnits(o){return compo(o).filter(([u])=>D.aa[u]?.w.length).map(([u,n])=>`${n>1?n+'× ':''}${D.aa[u].n.replace(/["„“]/g,'')}`).join(', ')}
+function oname(o){if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship;return`${KIND[o.k]} ${o.i||''}`.trim()}
+function weaponsOf(o){const b={};for(const [u] of compo(o))for(const w of D.aa[u]?.w||[])if(!b[w.k]||b[w.k].r<w.r)b[w.k]={...w,n:D.aa[u].n.replace(/["„“]/g,'')};return Object.values(b).sort((a,c)=>c.r-a.r)}
+function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:p.lo?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
+function band(o){const b=[];for(const [u] of compo(o)){const a=D.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
+/* Anti-Radar-Raketen passen nur zu bestimmten Radarbändern, deshalb hängt die SEAD-Beladung vom Ziel ab */
+function loadFor(role,o){const l=P[S.p].lo_;return role==='sead'&&o&&roleOf(o.k)==='sead'&&l['sead'+band(o)]||l[role]}
+function load(role,o){const l=P[S.p].lo_;return loadFor(role,o)||l.cas||l.sead||null}
+function roleArg(role,o){const l=typeof o==='number'?P[S.p].lo_['sead'+o]||load(role):load(role,o);if(!l)return{k:'rocket',w:{},gun:1};const w=l.w.map(([b])=>W[b]).find(w=>!w.k.startsWith('aam'));return w?{k:w.k,w:{r:w.r,l:w.l}}:{k:'rocket',w:{},gun:1}}
+const roleOf=k=>k==='sam_s'||k==='sam_l'||k==='ewr'?'sead':k==='airfield'||k==='main'?'field':['strong','cover','spaa','mlrs','tbm','coast'].includes(k)?'cas':'depot';
+const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn});
+const LV=r=>r<.4?0:r<1?1:r<2?2:3,LVT=['Gut machbar','Riskant','Sehr riskant','Lass es'];
+
+let lastCfg='';
+async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join();if(ck!==lastCfg){lastCfg=ck;routes=[];ranks=[];heat={}}save();drawBar();drawLeft();busy=1;$('#busy').hidden=false;$('#busy').textContent='Rechne …';
+  try{await needMap(S.map);if(my!==seq)return;if(!view||view.map!==S.map)fit();
+    const roles={};for(const r of['sead','depot','field','cas'])roles[r]=roleArg(r);roles.sead5=roleArg('sead',5);roles.sead6=roleArg('sead',6);const s=st();
+    const [rk,h]=await Promise.all([ask('rank',{st:s,roles}),ask('heat',{st:s,l:0})]);if(my!==seq)return;ranks=rk;heat={0:h};
+    if(S.oi==null||!ranks.some(r=>r.oi===S.oi))S.oi=best()?.oi??null;
+    routes=S.oi==null?[]:await ask('plan',{st:s,oi:S.oi,L:roleArg(roleOf(objs()[S.oi].k),objs()[S.oi])});if(my!==seq)return;
+    routes.sort((a,b)=>a.risk-b.risk);if(!keep||S.mode>=routes.length)S.mode=0;step=-1;
+    if(routes[0])S.hl=mainLayer(routes[S.mode]);
+    await heatFor(S.hl);if(my!==seq)return;drawLayers();
+    $('#busy').hidden=true;busy=0;drawLeft();drawRight();if(!keep)fitRoute();draw()
+  }catch(e){if(my===seq){console.error(e);note('Fehler beim Rechnen: '+String(e.message).split('\n')[0])}}}
+const mainLayer=r=>{const d=[0,0,0];r.legs.forEach(l=>{if(!l.ph&&l.seen.length)d[l.l]+=l.d});return d.some(x=>x)?d.indexOf(Math.max(...d)):r.rel.l};
+async function heatFor(l){if(!heat[l])heat[l]=await ask('heat',{st:st(),l});heat.img=null}
+function best(){const p=P[S.p],arm=p.lo_.sead&&W[p.lo_.sead.w[0][0]].k==='arm',ok=ranks.filter(r=>r.risk<1);return ok.find(r=>arm&&r.role==='sead')||ok[0]||[...ranks].sort((a,b)=>a.risk-b.risk)[0]}
+
+/* ---------- Kopfzeile über der Karte ---------- */
+function sel(label,val,opts,fn){return el('label',{},label,el('select',{on:{change:e=>fn(e.target.value)}},opts.map(([v,t])=>el('option',{value:v,selected:String(v)===String(val)},t))))}
+function drawBar(){const reset=()=>{S.oi=null;S.dead=[];S.spawn=null;closeTip()};
+  $('#mapbar').replaceChildren(
+    sel('Karte',S.map,Object.entries(D.maps).map(([k,m])=>[k,m.n]),v=>{S.map=v;reset();view=null;refresh()}),
+    sel('Mein Hauptflugfeld liegt im',S.side,sideList().map((s,i)=>[i,s.n]),v=>{S.side=+v;reset();refresh()}),
+    sel('Gegner hat',S.foe,[['west','NATO-SAMs (HAWK, Patriot)'],['ost','Ost-SAMs (S-75, Buk, S-300)']],v=>{S.foe=v;reset();refresh()}),
+    sel('Match-BR',S.era,erasFor(P[S.p].br).map(i=>[i,eraBR(i)]),v=>{S.era=+v;S.oi=null;refresh()}),
+    sel('Phase',S.phase,PH.map((t,i)=>[i,t]),v=>{S.phase=+v;refresh(1)}))}
+
+/* ---------- Links: Flugzeug und Beladung ---------- */
+function foeKinds(){const k={sarh:0,arh:0,saclos:0,ir:0,gun:0},t=cfg().team;for(const o of objs())if(o.t!==t&&o.k!=='ship')for(const w of weaponsOf(o))k[w.k]++;return k}
+function cmAdvice(p){const c=p.cm||{},g=(...k)=>k.reduce((a,b)=>a+(c[b]||0),0),mix=g('mix','mix_large'),ch=g('chaff','chaff_large'),fl=g('flare','flare_large'),pod=g('pod_mix','pod_mix_large','pod_chaff','pod_chaff_large');
+  const k=foeKinds(),radar=k.sarh+k.arh,share=radar===0?.35:S.era>=6?.65:S.era>=3?.6:.55;
+  if(!mix&&!ch&&!fl&&!pod)return el('div',{},el('p',{},'Dieses Flugzeug hat keine eingebauten Flares oder Düppel. Bleib tief, meide Infrarot-SAMs und nimm bei jedem Raketenalarm sofort Deckung im Gelände.'));
+  const tot=mix+ch+fl,want=Math.max(ch,Math.min(tot-fl,Math.round(tot*share))),mc=want-ch,F=tot-want;const box=el('div',{});
+  if(tot){box.append(el('div',{class:'bar'},want?el('i',{class:'c',style:`flex:${want}`},`${want} Düppel`):null,F?el('i',{class:'f',style:`flex:${F}`},`${F} Flares`):null));
+    box.append(el('p',{},!mix?'Die Aufteilung ist bei diesem Flugzeug fest.':want&&F?`Beides mitnehmen, Einstellung „gemischt“${want>F*1.4?' mit mehr Düppel':''}.`:'Ein Typ reicht hier.'))}
+  if(pod)box.append(el('p',{class:'mu'},`Dazu ${pod} in Behältern an den Pylonen, falls montiert.`));
+  box.append(el('p',{class:'mu',style:'margin-top:6px'},radar?'Düppel helfen gegen die radargeführten SAMs und gegen Radarraketen der Jäger. Flares brauchst du gegen Infrarotraketen.':'Die großen Gegner-SAMs sind hier funkgelenkt, dagegen wirken Düppel kaum. Deshalb mehr Flares.'));return box}
+function drawLeft(){const p=P[S.p],o=S.oi!=null?objs()[S.oi]:null,role=S.role&&S.roleFor===S.oi?S.role:o?roleOf(o.k):'depot';
+  const l=loadFor(role,o),alt=l||load(role,o),r=routes[S.mode];
+  const warn=!p.rw?'Kein Radarwarner':`Radarwarner${p.maw?' und Raketenwarner':''}`;
+  const blind=[];if(p.rw){const tm=cfg().team;for(const q of objs())if(q.t!==tm&&(q.k==='sam_s'||q.k==='sam_l')&&!p.rw.includes(band(q))){const n=sys(q);if(!blind.includes(n))blind.push(n)}}
+  const t=r?r.dist/1000/(p.v0*.85)*60:0,fuel=r?Math.ceil(t*1.35+6):0,fo=[20,30,45,60].find(x=>x>=fuel)||60;
+  const kids=[el('div',{class:'hero'},p.hi?el('img',{src:`img/hero/${S.p.toLowerCase()}.webp`,alt:p.f}):null,el('h2',{},p.f),el('dl',{class:'facts'},el('dt',{},'BR (Realistisch)'),el('dd',{},brT(p.br)),el('dt',{},'Tempo im Tiefflug'),el('dd',{},`etwa ${nf(Math.round(p.v0/50)*50)} km/h`),el('dt',{},'Warnung'),el('dd',{},warn,blind.length?el('span',{class:'rd'},`, meldet aber nicht: ${blind.join(', ')}`):null),p.lo?el('dt',{},'Tarnung'):null,p.lo?el('dd',{},'Radar sieht dich deutlich später'):null),el('button',{class:'link',type:'button',style:'margin-top:8px',on:{click:()=>show('tree')}},'Anderes Flugzeug'))];
+  const sec=el('div',{class:'sec'},el('h3',{},'Bewaffnung'),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>{S.role=k;S.roleFor=S.oi;drawLeft()}}},ROLE[k]))));
+  if(alt&&alt.w.length){if(!l)sec.append(el('p',{class:'mu',style:'margin-top:8px'},'Dafür hat das Flugzeug nichts Passendes. Die beste Alternative:'));
+    sec.append(el('ul',{class:'wl'},alt.w.map(([b,n])=>el('li',{},el('b',{},n+'×'),el('span',{},W[b].n),el('i',{},WK[W[b].k])))));
+    if(alt.s.length>1)sec.append(el('div',{class:'pyl','aria-label':'Pylone von links nach rechts'},[...alt.s].sort((a,b)=>b[0]-a[0]).map(([s,b,n,pd])=>el('div',{class:b?(W[b].k.startsWith('aam')?'a':'g'):'t'},el('small',{},s),b?`${n>1?n+'× ':''}${W[b].n}`:pd==='T'?'Zielbehälter':'Behälter'))));
+    if(o&&role==='sead'&&alt.w.length&&W[alt.w[0][0]].bd&&W[alt.w[0][0]].bd.length<4)sec.append(el('p',{class:'am',style:'margin-top:8px'},`Genau diese Variante nehmen: Sie passt zum Radar von ${oname(o)}. Andere Varianten schalten es nicht auf.`));
+    if(alt.mods.length)sec.append(el('p',{class:'mu',style:'margin-top:8px'},'Freischalten: '+alt.mods.join(', ')))}
+  else sec.append(el('p',{style:'margin-top:10px'},'Keine passenden Außenlasten. Mit der Bordkanone kannst du Nahbereichsabwehr und Depots angreifen, sonst bleibt der Luftkampf.'));
+  kids.push(sec,el('div',{class:'sec'},el('h3',{},'Flares und Düppel'),cmAdvice(p)));
+  if(r)kids.push(el('div',{class:'sec'},el('h3',{},'Treibstoff'),el('p',{},p.fl&&fo>p.fl?`Voll tanken (${p.fl} min).`:`${fo} Minuten.`),el('p',{class:'mu'},`Die Route ist ${km(r.dist)} lang und dauert etwa ${nf(Math.max(1,Math.round(t)))} Minuten. Der Rest ist Reserve.`)));
+  $('#left').replaceChildren(...kids)}
+
+/* ---------- Rechts: Urteil, Routen, Schritte ---------- */
+const lvEl=r=>el('span',{class:'lv lv'+LV(r)},LVT[LV(r)]);
+function around(o){const t=cfg().team;let b=[],s=[];objs().forEach((q,i)=>{if(q.t===t||q===o||S.dead.includes(i))return;const d=Math.hypot(q.x-o.x,q.z-o.z);for(const w of weaponsOf(q)){if((q.k==='sam_s'||q.k==='sam_l')&&d<w.r){b.push([q,d]);break}if(d<w.r&&w.r<31000&&q.k!=='sam_s'&&q.k!=='sam_l'){s.push([q,d]);break}}});return{b,s}}
+function why(o){const a=around(o),t=[];if(a.b.length)t.push(`${a.b.length} weitere SAM-Stellung${a.b.length>1?'en':''} decken das Ziel`);if(a.s.length)t.push(`${a.s.length}× Nahbereichsabwehr in Reichweite`);return t.join(', ')||'steht allein'}
+function legWhy(l,once=new Set()){const O=objs(),t=[],tip=(k,s)=>once.has(k)?'':(once.add(k),' '+s);
+  const nm=q=>['sarh','arh'].includes(q.k)||O[q.oi].k==='ship'||O[q.oi].k==='sam_s'||O[q.oi].k==='sam_l'?oname(O[q.oi]):`${D.aa[q.u].n.replace(/["„“]/g,'')} bei ${oname(O[q.oi])}`;
+  const uniq=a=>{const s=new Set();return a.filter(q=>!s.has(q.oi)&&s.add(q.oi))};const seen=uniq(l.seen),hid=uniq(l.hid);
+  const rad=seen.filter(q=>q.k==='sarh'||q.k==='arh'),cmd=seen.filter(q=>q.k==='saclos'),ir=seen.filter(q=>q.k==='ir'),gun=seen.filter(q=>q.k==='gun');
+  const list=(a,n=2)=>a.slice(0,n).map(q=>`${nm(q)} (${km(q.d)})`).join(', ')+(a.length>n?` und ${a.length-n} weitere`:'');
+  const low=l.l===0&&l.l0===0;
+  if(rad.length)t.push(`Sichtlinie zu ${list(rad)}.`+(low?tip('r','Unter 60 m verlieren diese Raketen dich meist am Boden.'):tip('R','Bei Raketenalarm sofort 90° querlegen, Düppel und runter unter 60 m.')));
+  if(cmd.length)t.push(`In Reichweite von ${list(cmd)}.`+tip('c','Funkgelenkt, trifft auch im Tiefflug: nicht geradeaus fliegen, schnell vorbei.'));
+  if(ir.length)t.push(`In Reichweite von ${list(ir)}.`+tip('i','Infrarot: Nachbrenner aus, Flares vorbeugend.'));
+  if(gun.length&&!cmd.length&&!ir.length)t.push(`Flak: ${list(gun)}.`+tip('g','Leicht schlängeln.'));
+  if(!seen.length&&hid.length){const h=[...new Set(hid.map(q=>oname(O[q.oi])))];t.push(`Gelände verdeckt dich vor ${h.slice(0,2).join(' und ')}${h.length>2?` und ${h.length-2} weiteren`:''}.`)}
+  if(l.rf>.05&&l.rf/l.d*1000>.009)t.push('Hier kreuzt eine typische Jägerroute des Gegners.'+tip('j','Kopf drehen und nicht steigen.'));
+  if(!t.length)t.push(l.sea?'Übers Wasser, keine Stellung in Reichweite.':'Keine Stellung in Reichweite.');return t}
+function altT(l){if(l.l0!==l.l)return l.l>l.l0?`steigen auf ${LAY[l.l]}`:`sinken auf ${LAY[l.l]}`;return LAY[l.l]}
+const HD=h=>String(h).padStart(3,'0')+'°';
+function attack(r,o,L,l){const w=l?.w.map(([b,n])=>[W[b],n]).find(([w])=>!w.k.startsWith('aam')),n=w?.[1]||0,nm=w?w[0].n:'Bordkanone',d=km(r.rel.d),t=[],site=o.k==='sam_s'||o.k==='sam_l',R=r.rel;
+  const arh=weaponsOf(o).some(q=>q.k==='arh'),low=R.l===0;
+  switch(L.gun?'gun':L.k){
+    case'arm':t.push(`Kurz auf 200 bis 300 m ziehen, Radar aufschalten und bei ${d} feuern.`);t.push(site?(arh?`Diese Stellung strahlt meist weiter. ${n>=2?'Feuere 2 bis 3 '+nm+' dicht hintereinander, damit eine durchkommt.':'Eine einzelne Rakete wird oft abgefangen.'}`:'Nicht früher schießen: Sie schaltet das Radar vor weit gestarteten Raketen ab. Erst unter etwa 10 km reicht die Flugzeit nicht mehr zum Abschalten.'):'Das Frühwarnradar steht nach 15 Minuten wieder.');break;
+    case'glide':case'cruise':t.push(`${low?'Auf 300 bis 500 m hochziehen und':'Ziel markieren und'} bei ${d} ${n>4?'alle '+n+' in einer Welle':'alles in einem Zug'} abwerfen. Dann sofort abdrehen.`);t.push('Eine einzelne Bombe wird abgefangen, viele auf einmal nicht. Die Reichweite hängt stark von Höhe und Tempo ab, achte auf die Anzeige im HUD.');break;
+    case'gps':t.push(`Ziel als Punkt markieren, bei ${d} im leichten Steigflug abwerfen und abdrehen. Die Bombe findet allein hin.`);break;
+    case'lgb':case'tv':t.push(`Ziel im Behälter aufschalten, bei ${d} abwerfen.`);t.push(L.k==='lgb'?'Laser an lassen, bis die Bombe trifft. Dabei seitlich wegdrehen, nicht aufs Ziel zufliegen.':'Nach dem Abwurf abdrehen.');break;
+    case'agm':t.push(`Kurz hochziehen, aufschalten, bei ${d} feuern und wieder runter.`);t.push(site?'Zuerst das Radar, dann die Werfer.':'Zuerst die Flugabwehr, dann die Fahrzeuge.');break;
+    case'rocket':case'gun':t.push(`Tief anfliegen, 2 km vorher auf 200 m ziehen, flach stechen und ${L.gun?'mit der Kanone':'mit den Raketen'} angreifen. Ein Durchgang, nicht kreisen.`);break;
+    case'bomb':t.push(low?`Ohne Bremsschirm nicht aus 50 m werfen, sonst trifft dich die eigene Explosion. 3 km vorher auf 500 m ziehen, mit CCIP werfen${o.k==='airfield'||o.k==='main'?', als Reihe längs über die Bahn':''}, abtauchen.`:'Mit CCRP im Horizontalflug werfen und abdrehen.');break;
+    case'cluster':t.push('Aus 200 bis 300 m als Reihe über die Stellung legen.');break;
+    default:t.push(`Auf 50 bis 80 m bleiben und ${n>1?'alle '+n:'die Bombe'} mit CCIP als Reihe direkt über dem Ziel abwerfen.`)}
+  if(site){const ls=compo(o).filter(([u])=>/launcher/.test(u)).reduce((a,[,n])=>a+n,0);t.push(`Das Radar bringt 100 Punkte und legt die Stellung still, ${ls?`die ${ls} Werfer je 30. `:'die Werfer je 30. '}Sie kommt nicht wieder.`)}
+  if(o.k==='airfield'||o.k==='main')t.push('Ein zerstörtes Flugfeld bringt 1000 Punkte und einen Startplatz weniger für den Gegner. Rechne mit mehreren Anflügen.');
+  if(['fuel','ammo','base'].includes(o.k))t.push('Das Depot wird nach 15 Minuten repariert.');
+  return{h:`${nm} auf ${oname(o)}`,t}}
+function merged(legs){const o=[];for(const l of legs){const p=o[o.length-1];const dh=p?Math.abs((l.hdg-p.hdg+540)%360-180):99;if(p&&p.ph===l.ph&&p.l===l.l&&l.l0===l.l&&p.l0===p.l&&(dh<14||(l.d<3200||p.d<2500)&&dh<60)){p.b=l.b;p.d+=l.d;p.rs+=l.rs;p.rf+=l.rf;p.sea=p.sea&&l.sea;p.hdg=Math.round((Math.atan2(l.b[0]-p.a[0],l.b[1]-p.a[1])*180/Math.PI+360)%360);const mg=(a,b)=>{const m={};for(const q of[...a,...b])if(!m[q.oi+q.k]||m[q.oi+q.k].d>q.d)m[q.oi+q.k]=q;return Object.values(m).sort((x,y)=>x.d-y.d)};p.seen=mg(p.seen,l.seen);p.hid=mg(p.hid,l.hid).filter(q=>!p.seen.some(s=>s.oi===q.oi))}else o.push({...l})}return o}
+function stepsOf(r){const O=objs(),o=O[r.oi],p=P[S.p],role=roleOf(o.k),L=roleArg(role,o),l=load(role,o),out=[],ls=merged(r.legs),inn=ls.filter(q=>!q.ph),back=ls.filter(q=>q.ph),once=new Set();
+  const nm=i=>oname(O[i])+(O[i].k==='main'?'':' ('+comp(O[i].x-o.x,O[i].z-o.z)+' vom Ziel)');
+  inn.forEach((q,i)=>out.push({pt:q.a,h:(i?'':`Start: ${oname(O[r.start])}. `)+`Kurs ${HD(q.hdg)}, ${km(q.d)}, ${altT(q)}`,t:legWhy(q,once)}));
+  const a=attack(r,o,L,l);out.push({pt:[r.rel.x,r.rel.z],hit:1,h:a.h,t:a.t,k:`Zielkurs ${HD(r.rel.hdg)}, Abstand ${km(r.rel.d)}`});
+  back.forEach((q,i)=>out.push({pt:q.a,back:1,h:`${i?'':'Weg hier. '}Kurs ${HD(q.hdg)}, ${km(q.d)}, ${altT(q)}`,t:i===0?['Hart abdrehen, Düppel und Flares im Wechsel, volle Leistung.',...legWhy(q,once).slice(0,2)]:legWhy(q,once)}));
+  out.push({pt:r.out.length?[r.out[r.out.length-1].x,r.out[r.out.length-1].z]:null,back:1,h:`Landen: ${oname(O[r.home])}`,t:[r.home===r.start?'Vom selben Platz kannst du eine Weile nicht neu starten. Für den nächsten Einsatz ein anderes Feld wählen.':'Nachladen und nächstes Ziel aus der Liste nehmen.']});return out}
+function drawRight(){const box=$('#right'),r=routes[S.mode],O=objs();if(S.oi==null||!r){box.replaceChildren(el('div',{class:'sec'},el('p',{},'Für dieses Flugzeug lässt sich kein Ziel erreichen. Wähle ein anderes Startfeld oder eine andere Karte.')));return}
+  const o=O[S.oi],c=['var(--grn)','#ffd24d','#ff9450','var(--red)'][LV(r.risk)],low=r.legs.filter(l=>!l.ph&&l.l===0).reduce((a,l)=>a+l.d,0)/Math.max(1,r.dIn);
+  const names=routes.map((q,i)=>i===0?'Sicherste Route':q.dist===Math.min(...routes.map(x=>x.dist))?'Kürzeste Route':'Ausweichroute');
+  const main=r.air>r.sam?'Die größte Gefahr sind hier Jäger, nicht SAMs.':'Die größte Gefahr sind hier die SAMs.';
+  const v=LV(r.risk),bestT=ranks.filter(q=>q.oi!==S.oi&&q.risk<r.risk*.6)[0];
+  const kids=[el('div',{class:'sec'},el('h3',{},`Ziel: ${oname(o)}`),el('div',{class:'say',style:`--c:${c}`},el('p',{},lvEl(r.risk),v===3?`. ${why(o)[0].toUpperCase()+why(o).slice(1)}.`:`. ${main}`),v===3&&bestT?el('p',{style:'margin-top:4px'},'Besser: ',el('button',{class:'link',type:'button',on:{click:()=>target(bestT.oi)}},oname(O[bestT.oi]))):null),
+    roleArg(roleOf(o.k),o).gun?el('p',{style:'margin-bottom:8px'},'Als reiner Jäger geht dieses Ziel nur mit der Kanone. Mehr Punkte bringt dir Luftkampf über der eigenen SAM-Linie, dort wo die orangen Pfeile enden.'):null,
+    el('p',{},el('b',{},'Flughöhe: '),low>.6?'50 m über Grund, nie über 60 m':r.rel.l===0?`erst ${LAY[Math.max(...r.legs.map(l=>l.l))]}, ${low>.15?'vor der Front':'erst kurz vor dem Ziel'} runter auf 50 m`:LAY[r.rel.l]),
+    el('div',{class:'rt',style:'margin-top:12px'},routes.map((q,i)=>el('button',{type:'button','aria-pressed':String(i===S.mode),on:{click:async()=>{S.mode=i;step=-1;S.hl=mainLayer(q);await heatFor(S.hl);drawLayers();drawLeft();drawRight();fitRoute();draw()}}},el('b',{},names[i]),lvEl(q.risk),el('span',{class:'mu'},`${km(q.dIn)} bis zum Ziel, etwa ${Math.max(1,Math.round(q.dIn/1000/(P[S.p].v0*.85)*60))} min`)))))];
+  const sp=r.steps||=stepsOf(r);kids.push(el('div',{class:'sec'},el('h3',{},'So fliegst du'),el('ol',{class:'fp'},sp.map((s,i)=>el('li',{class:(s.hit?'hit ':'')+(i===step?'on':''),on:{mouseenter:()=>{step=i;draw()},mouseleave:()=>{step=-1;draw()}}},el('b',{class:'h'},s.h),s.k?el('p',{class:'am'},s.k):null,s.t.map(t=>el('p',{class:s.hit?'':'mu'},t)))))));
+  const k=foeKinds(),tips=[];if(k.sarh+k.arh)tips.push('Radar-SAM (HAWK, Patriot, S-300, Buk, SAMP/T): unter 60 m gehen, Düppel, 90° zur Rakete drehen.');if(k.saclos)tips.push('Funkgelenkt (Osa, Roland, Pantsir, Crotale, S-75): Düppel und Tiefflug helfen nicht. Hart kurven oder hinter einen Hügel.');if(k.ir)tips.push('Infrarot (Strela, Stinger): Nachbrenner aus, Flares, wegdrehen.');tips.push('Jäger hinter dir: nicht steigen. Über die eigene SAM-Linie zurückziehen, die schießt auf Verfolger.');
+  kids.push(el('div',{class:'sec'},el('h3',{},'Wenn eine Rakete kommt'),el('ul',{class:'x'},tips.map(t=>el('li',{},t)))));
+  const row=q=>el('li',{},el('button',{type:'button','aria-pressed':String(q.oi===S.oi),on:{click:()=>target(q.oi)}},el('span',{},oname(O[q.oi])),lvEl(q.risk),el('span',{class:'mu'},`${nf(q.pts)} Punkte, ${why(O[q.oi])}`)));
+  const good=ranks.filter(q=>LV(q.risk)<3).slice(0,7),bad=ranks.filter(q=>['sam_s','sam_l','airfield','main','ewr'].includes(O[q.oi].k)&&LV(q.risk)===3).sort((a,b)=>b.risk-a.risk).slice(0,5);
+  kids.push(el('div',{class:'sec'},el('h3',{},'Lohnende Ziele'),good.length?el('ul',{class:'tl'},good.map(row)):el('p',{},'Mit diesem Flugzeug gibt es hier gerade kein sicheres Ziel. Flieg Luftkampf über der eigenen Linie oder warte, bis SAMs gefallen sind.')));
+  if(bad.length)kids.push(el('div',{class:'sec'},el('h3',{},'Finger weg'),el('ul',{class:'tl'},bad.map(row))));
+  kids.push(el('div',{class:'sec'},el('h3',{},'Gegnerische Jäger'),el('p',{class:'mu'},'Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase. Trag ein, wo es dich erwischt, dann weichen die Routen dort aus.'),el('div',{class:'seg',style:'margin-top:10px'},el('button',{type:'button','aria-pressed':String(pinMode),on:{click:()=>{setPin(!pinMode);if(pinMode)tab('map')}}},'Abschuss eintragen'),(kills[killKey()]||[]).length?el('button',{type:'button',on:{click:()=>{delete kills[killKey()];refresh(1)}}},`${kills[killKey()].length} löschen`):null)));
+  box.replaceChildren(...kids)}
+function target(oi){S.oi=oi;S.role=null;closeTip();refresh();$('#right').scrollTop=0}
+function setPin(b){pinMode=b;$('#map').classList.toggle('pin',b);if(b)note('Tippe auf die Stelle, wo du abgeschossen wurdest');else if(!busy)$('#busy').hidden=true;if(routes.length)drawRight()}
+
+/* ---------- Karte ---------- */
+const cv=$('#map'),cx=cv.getContext('2d');let CW=0,CH=0,dpr=1;
+function resize(){const b=$('#mapbox').getBoundingClientRect();if(!b.width)return;dpr=Math.min(2,devicePixelRatio||1);const first=!CW;CW=b.width;CH=b.height;cv.width=CW*dpr;cv.height=CH*dpr;if(D&&S.p){if(!view||first)routes.length?fitRoute():fit();draw()}}
+new ResizeObserver(resize).observe($('#mapbox'));
+function fit(){const m=D.maps[S.map];if(!CW)return;const [a,b,c,d]=bbox(objs().filter(o=>o.k!=='ship').map(o=>[o.x,o.z]));zoomTo(a,b,c,d)}
+const bbox=q=>[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))];
+function zoomTo(a,b,c,d){const pad=1.16;view={map:S.map,x:(a+c)/2,z:(b+d)/2,s:Math.min(CW/((c-a)*pad+4000),CH/((d-b)*pad+4000),.02)}}
+function fitRoute(){const r=routes[S.mode];if(!r||!CW)return;const o=objs()[r.oi];zoomTo(...bbox([...r.inn,...r.out].map(p=>[p.x,p.z]).concat([[o.x,o.z]])))}
+const X=x=>(x-view.x)*view.s+CW/2,Z=z=>CH/2-(z-view.z)*view.s,ux=p=>(p-CW/2)/view.s+view.x,uz=p=>(CH/2-p)/view.s+view.z;
+function heatImg(){if(heat.img)return heat.img;const h=heat[S.hl]||heat[0];if(!h)return null;const n=h.n,c=el('canvas',{width:n,height:n}),x=c.getContext('2d'),d=x.createImageData(n,n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const s=S.layers.sam?Math.min(1,h.sam[j*n+i]/.16):0,a=S.layers.air?Math.min(1,h.air[j*n+i]):0,k=((n-1-j)*n+i)*4;
+    const as=s>.02?.10+.45*Math.sqrt(s):0,aa=a>.12?.5*(a-.12):0,t=as+aa*(1-as);if(!t)continue;d.data[k]=(238*as+255*aa*(1-as))/t;d.data[k+1]=(60*as+150*aa*(1-as))/t;d.data[k+2]=(52*as+30*aa*(1-as))/t;d.data[k+3]=t*255}
+  x.putImageData(d,0,0);return heat.img=c}
+let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();paintProfile()})}
+function txt(t,x,y,c='#fff',f=600,sz=13,al='center'){cx.font=`${f} ${sz}px BSC,sans-serif`;cx.textAlign=al;cx.textBaseline='middle';cx.lineWidth=3.5;cx.lineJoin='round';cx.strokeStyle='#0c1216dd';cx.strokeText(t,x,y);cx.fillStyle=c;cx.fillText(t,x,y)}
+function arrow(x,y,a,s,c){cx.save();cx.translate(x,y);cx.rotate(a);cx.beginPath();cx.moveTo(s,0);cx.lineTo(-s*.7,s*.72);cx.lineTo(-s*.7,-s*.72);cx.closePath();cx.fillStyle=c;cx.fill();cx.restore()}
+function visible(o){const L=S.layers;if(o===objs()[S.oi])return true;if(['sam_s','sam_l','airfield','main','ewr'].includes(o.k))return true;if(o.k==='ship')return true;if(o.k==='cover'||o.k==='spaa')return L.near&&view.s>.0055;return !!L.obj}
+function mark(o,i,t){const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)return;const foe=o.t!==t,dead=S.dead.includes(i),c=dead?'#7d8a93':foe?'#f0564a':'#59b2f2',z=Math.max(.8,Math.min(1.35,view.s/.007)),r=8*z;cx.lineWidth=1.6;cx.strokeStyle='#0c1216';cx.fillStyle=c;cx.globalAlpha=dead?.6:foe?1:.85;cx.beginPath();
+  if(o.k==='airfield'||o.k==='main'){const q=o.rw?.[0],a=q?Math.atan2(-(q[3]-q[1]),q[2]-q[0]):0;cx.save();cx.translate(x,y);cx.rotate(a);const w=(o.k==='main'?15:12)*z,h=3.6*z;cx.rect(-w,-h,2*w,2*h);cx.fill();cx.stroke();cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(-w+3,0);cx.lineTo(w-3,0);cx.strokeStyle='#fff';cx.lineWidth=1.3;cx.stroke();cx.restore();cx.setLineDash([])}
+  else if(o.k==='sam_s'||o.k==='sam_l'){const q=o.k==='sam_l'?r*1.35:r*1.1;cx.moveTo(x,y-q);cx.lineTo(x+q,y+q*.8);cx.lineTo(x-q,y+q*.8);cx.closePath();cx.fill();cx.stroke()}
+  else if(o.k==='ewr'){cx.arc(x,y,r*.95,0,7);cx.fill();cx.stroke();cx.beginPath();cx.arc(x,y,r*.42,0,7);cx.fillStyle='#0c1216';cx.fill()}
+  else if(o.k==='cover'||o.k==='spaa'){cx.arc(x,y,r*.48,0,7);cx.fill();cx.stroke()}
+  else if(o.k==='ship'){cx.moveTo(x-r,y-r*.3);cx.lineTo(x+r,y-r*.3);cx.lineTo(x+r*.55,y+r*.5);cx.lineTo(x-r*.55,y+r*.5);cx.closePath();cx.fill();cx.stroke()}
+  else{cx.rect(x-r*.62,y-r*.62,r*1.24,r*1.24);cx.fill();cx.stroke()}
+  if(dead){cx.beginPath();cx.moveTo(x-r,y-r);cx.lineTo(x+r,y+r);cx.moveTo(x+r,y-r);cx.lineTo(x-r,y+r);cx.lineWidth=2.4;cx.strokeStyle='#e6ecef';cx.stroke()}
+  cx.globalAlpha=1;const lab=(o.k==='sam_s'||o.k==='sam_l')&&foe?view.s>.0042:view.s>.012&&o.k!=='cover'&&o.k!=='spaa';
+  if(lab&&i!==S.oi)txt(oname(o),x,y+r*1.9+3,foe?'#ffd3ce':'#cfe8fb',500,13)}
+function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=m.v[c.variant],r=routes[S.mode];cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,CW,CH);
+  const x0=X(-m.half),y0=Z(m.half),w=2*m.half*view.s;cx.imageSmoothingQuality='high';if(imgs[S.map]){cx.drawImage(imgs[S.map],x0,y0,w,w);cx.fillStyle='#0c12163d';cx.fillRect(x0,y0,w,w)}
+  const h=heatImg();if(h&&(S.layers.sam||S.layers.air))cx.drawImage(h,x0,y0,w,w);
+  const A=m.area;cx.setLineDash([9,7]);cx.strokeStyle='#ffffff66';cx.lineWidth=1.2;cx.strokeRect(X(A[0]),Z(A[3]),(A[2]-A[0])*view.s,(A[3]-A[1])*view.s);cx.setLineDash([]);
+  if(S.layers.air&&heat[0]){const seen=[];for(const L of heat[0].lines){const ax=X(L.a[0]),ay=Z(L.a[1]),bx=X(L.b[0]),by=Z(L.b[1]),a=Math.atan2(by-ay,bx-ax);if(L.w<.5)continue;cx.beginPath();cx.moveTo(ax+(bx-ax)*.12,ay+(by-ay)*.12);cx.lineTo(bx,by);cx.strokeStyle='#ff9d3aa6';cx.lineWidth=1+2*L.w;cx.stroke();arrow(bx,by,a,6+4*L.w,'#ff9d3a')}}
+  if(S.layers.rings)O.forEach((o,i)=>{if(o.t===c.team||S.dead.includes(i)||o.k==='cover'||o.k==='spaa'||o.k==='ship')return;const g=weaponsOf(o)[0];if(!g)return;cx.beginPath();cx.arc(X(o.x),Z(o.z),g.r*view.s,0,7);cx.strokeStyle='#f0564a77';cx.lineWidth=1.2;cx.stroke()});
+  O.forEach((o,i)=>{if(visible(o))mark(o,i,c.team)});
+  if(r){const o=O[r.oi],line=(pts,back)=>{const seg=(col,wd,dash)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];cx.beginPath();cx.moveTo(X(a.x),Z(a.z));cx.lineTo(X(b.x),Z(b.z));cx.setLineDash(dash?(b.l===0&&a.l===0?[]:b.l===2?[3,7]:[11,7]):[]);cx.strokeStyle=col;cx.lineWidth=wd;cx.lineCap='round';cx.stroke()}};seg('#0c1216',back?5.5:8,0);seg(back?'#e6ecef':'#ffb52e',back?2.2:4,1);cx.setLineDash([]);
+      for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=X(b.x)-X(a.x),dy=Z(b.z)-Z(a.z);if(Math.hypot(dx,dy)>34)arrow(X(a.x)+dx*.55,Z(a.z)+dy*.55,Math.atan2(dy,dx),back?6:8.5,back?'#e6ecef':'#ffb52e')}};
+    line(r.out,1);line(r.inn,0);
+    cx.beginPath();cx.moveTo(X(r.rel.x),Z(r.rel.z));cx.lineTo(X(o.x),Z(o.z));cx.setLineDash([5,5]);cx.strokeStyle='#ff6d61';cx.lineWidth=2.4;cx.stroke();cx.setLineDash([]);
+    const x=X(o.x),y=Z(o.z);cx.beginPath();cx.arc(x,y,18,0,7);cx.moveTo(x-25,y);cx.lineTo(x-13,y);cx.moveTo(x+13,y);cx.lineTo(x+25,y);cx.moveTo(x,y-25);cx.lineTo(x,y-13);cx.moveTo(x,y+13);cx.lineTo(x,y+25);cx.strokeStyle='#0c1216';cx.lineWidth=5;cx.stroke();cx.strokeStyle='#ff6d61';cx.lineWidth=2.4;cx.stroke();
+    txt(oname(o),x,y+35,'#ffd3ce',600,15);
+    (r.steps||=stepsOf(r)).forEach((s,i)=>{if(!s.pt||(s.back&&i!==step&&view.s<.012))return;const px=X(s.pt[0]),py=Z(s.pt[1]),on=i===step;cx.beginPath();cx.arc(px,py,on?14:10.5,0,7);cx.fillStyle=s.hit?'#f0564a':s.back?'#e6ecef':'#ffb52e';cx.fill();cx.lineWidth=2;cx.strokeStyle='#0c1216';cx.stroke();cx.font=`600 ${on?16:13}px BSC`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle=s.hit?'#fff':'#1b1405';cx.fillText(i+1,px,py+.5)});
+    if(profX!=null){const q=posAt(r,profX);if(q){cx.beginPath();cx.arc(X(q[0]),Z(q[1]),7,0,7);cx.fillStyle='#fff';cx.fill();cx.lineWidth=3;cx.strokeStyle='#0c1216';cx.stroke()}}}
+  for(const p of kills[killKey()]||[]){const x=X(p[0]),y=Z(p[1]);cx.lineWidth=6;for(const s of['#0c1216','#ff9d3a']){cx.beginPath();cx.moveTo(x-7,y-7);cx.lineTo(x+7,y+7);cx.moveTo(x+7,y-7);cx.lineTo(x-7,y+7);cx.strokeStyle=s;cx.stroke();cx.lineWidth=3}}
+  // Maßstab
+  const kmp=[1,2,5,10,20,50].find(k=>k*1000*view.s>70)||50,wd=kmp*1000*view.s;cx.fillStyle='#e6ecef';cx.fillRect(CW-wd-14,CH-14,wd,2.5);txt(kmp+' km',CW-14-wd/2,CH-24,'#e6ecef',500,13)}
+function posAt(r,d){let s=0;for(const l of r.legs){if(s+l.d>=d){const f=(d-s)/l.d;return[l.a[0]+(l.b[0]-l.a[0])*f,l.a[1]+(l.b[1]-l.a[1])*f]}s+=l.d}return null}
+function nearest(px,py){let b=null,bd=20;objs().forEach((o,i)=>{if(!visible(o))return;const d=Math.hypot(X(o.x)-px,Z(o.z)-py)-(o.k==='cover'||o.k==='spaa'?-6:0);if(d<bd){bd=d;b=i}});return b}
+function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o),q=ranks.find(r=>r.oi===i);
+  const k=[el('h3',{},(mine?'Eigen: ':'')+oname(o))];if(ws.length)k.push(...ws.slice(0,3).map(w=>el('p',{},`${w.n}: ${km(w.r)}`,el('span',{class:'mu'},` ${GK[w.k]}`))));
+  if(q)k.push(el('p',{},lvEl(q.risk),`, ${nf(q.pts)} Punkte`));
+  if(!mine&&o.k!=='ship')k.push(el('p',{class:'mu'},why(o)[0].toUpperCase()+why(o).slice(1)+'.'));
+  if(open){const row=el('div',{class:'row'});if(!mine&&q)row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>target(i)}},'Route hierhin'));
+    if(!mine&&!['airfield','main'].includes(o.k)&&o.k!=='ship')row.append(el('button',{class:'btn',type:'button',on:{click:()=>{const d=S.dead.includes(i);S.dead=d?S.dead.filter(x=>x!==i):[...S.dead,i];closeTip();refresh(1)}}},S.dead.includes(i)?'Steht wieder':'Ist zerstört'));
+    if(mine&&['airfield','main'].includes(o.k))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{S.spawn=S.spawn===i?null:i;closeTip();refresh()}}},S.spawn===i?'Startfeld automatisch wählen':'Hier starte ich'));
+    if(row.children.length)k.push(row)}return k}
+function placeTip(i,open){const t=$('#tip'),o=objs()[i];t.replaceChildren(...tipHtml(i,open));t.hidden=false;t.classList.toggle('open',!!open);const x=X(o.x),y=Z(o.z),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(6,Math.min(CW-w-6,x+18))+'px';t.style.top=Math.max(6,Math.min(CH-h-6,y-h/2))+'px'}
+function closeTip(){openTip=null;$('#tip').hidden=true}
+const ptr=new Map();let moved=0,pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.offsetX,e.offsetY]);moved=0;pinch=0});
+cv.addEventListener('pointermove',e=>{if(!view)return;const p=ptr.get(e.pointerId);if(!p){const n=nearest(e.offsetX,e.offsetY);cv.classList.toggle('hit',n!=null);if(openTip==null){if(n!=null&&e.pointerType==='mouse')placeTip(n);else $('#tip').hidden=true}return}
+  if(ptr.size===2){const o=[...ptr.entries()].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(p[0]-o[0],p[1]-o[1]),d1=Math.hypot(e.offsetX-o[0],e.offsetY-o[1]);zoomAt(d1/d0,(e.offsetX+o[0])/2,(e.offsetY+o[1])/2);moved=99}
+  else{const dx=e.offsetX-p[0],dy=e.offsetY-p[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>5){view.x-=dx/view.s;view.z+=dy/view.s;closeTip();draw()}}
+  ptr.set(e.pointerId,[e.offsetX,e.offsetY])});
+const up=e=>{const was=ptr.has(e.pointerId);ptr.delete(e.pointerId);if(!was||moved>5||e.type==='pointercancel'||!view)return;const x=e.offsetX,y=e.offsetY;
+  if(pinMode){const k=killKey(),L=kills[k]||=[],i=L.findIndex(p=>Math.hypot(X(p[0])-x,Z(p[1])-y)<14);i>=0?L.splice(i,1):L.push([Math.round(ux(x)),Math.round(uz(y))]);if(!L.length)delete kills[k];setPin(false);refresh(1);return}
+  const n=nearest(x,y);if(n==null){closeTip();return}openTip=n;placeTip(n,1)};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{if(openTip==null)$('#tip').hidden=true});
+function zoomAt(f,x,y){const wx=ux(x),wz=uz(y);view.s=Math.max(CW/600000,Math.min(.12,view.s*f));view.x=wx-(x-CW/2)/view.s;view.z=wz-(CH/2-y)/view.s;closeTip();draw()}
+cv.addEventListener('wheel',e=>{e.preventDefault();if(view)zoomAt(Math.exp(-e.deltaY*.0014),e.offsetX,e.offsetY)},{passive:false});
+cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(k&&view){e.preventDefault();view.x+=k[0]*60/view.s;view.z+=k[1]*60/view.s;draw()}if(e.key==='+')zoomAt(1.3,CW/2,CH/2);if(e.key==='-')zoomAt(1/1.3,CW/2,CH/2)});
+$$('#zoom button').forEach(b=>b.addEventListener('click',()=>{const z=+b.dataset.z;z?zoomAt(z>0?1.5:1/1.5,CW/2,CH/2):(routes.length?fitRoute():fit(),draw())}));
+function drawLayers(){const c=(k,t,col)=>el('label',{},el('input',{type:'checkbox',checked:!!S.layers[k],on:{change:e=>{S.layers[k]=e.target.checked?1:0;heat.img=null;draw()}}}),el('span',{class:'sw',style:`background:${col}`}),t);
+  $('#layers').replaceChildren(el('details',{open:$('#layers details')?.open||false},el('summary',{},'Anzeige und Legende'),el('div',{style:'display:grid;gap:4px;margin-top:6px'},c('sam','SAM sieht dich','#f0564a'),el('select',{'aria-label':'Flughöhe für die SAM-Abdeckung',style:'height:30px',on:{change:async e=>{S.hl=+e.target.value;await heatFor(S.hl);draw()}}},['in 50 m Höhe','in 2500 m Höhe','in 9000 m Höhe'].map((t,i)=>el('option',{value:i,selected:i===S.hl},t))),c('air','Jägerrouten (geschätzt)','#ff9d3a'),c('rings','Reichweitenringe','#f0564a66'),c('near','Nahbereichsabwehr','#f0564a'),c('obj','Depots und Front','#c9d4db'))))}
+
+/* ---------- Höhenprofil ---------- */
+const pc=$('#prof'),px=pc.getContext('2d');
+function paintProfile(){const b=pc.getBoundingClientRect(),r=routes[S.mode];if(!b.width)return;const w=b.width,h=b.height;pc.width=w*dpr;pc.height=h*dpr;px.setTransform(dpr,0,0,dpr,0,0);if(!r)return;const q=r.prof,L=46,R=12,T=26,B=20,mx=Math.max(900,...q.map(p=>Math.max(p[1],p[2])))*1.12,x=d=>L+d/r.dist*(w-L-R),y=a=>T+(1-Math.max(0,a)/mx)*(h-T-B),C=['#6cc57c','#ffd24d','#ff9450','#ff5a4c'];
+  px.font='500 13px BSC,sans-serif';px.textBaseline='middle';
+  // Jaegerverkehr als Band oben
+  for(let i=1;i<q.length;i++){const f=q[i][5];if(f>.25){px.fillStyle=`rgba(255,157,58,${Math.min(.85,f)})`;px.fillRect(x(q[i-1][0]),T-6,Math.max(1,x(q[i][0])-x(q[i-1][0])+.6),4)}}
+  px.beginPath();px.moveTo(x(0),y(0));q.forEach(p=>px.lineTo(x(p[0]),y(p[1])));px.lineTo(x(r.dist),y(0));px.closePath();px.fillStyle='#4a5a50';px.fill();
+  px.lineWidth=3;px.lineCap='round';for(let i=1;i<q.length;i++){if(q[i][0]<q[i-1][0])continue;px.beginPath();px.moveTo(x(q[i-1][0]),y(q[i-1][2])-1);px.lineTo(x(q[i][0]),y(q[i][2])-1);px.strokeStyle=C[q[i][3]];px.stroke()}
+  px.fillStyle='#9fb0bb';px.textAlign='right';const stp=[200,500,1000,2000,5000].find(s=>mx/s<=4)||5000;for(let a=0;a<mx*.95;a+=stp){px.fillText(a?nf(a)+' m':'0',L-6,y(a));px.fillStyle='#33424e88';px.fillRect(L,y(a),w-L-R,1);px.fillStyle='#9fb0bb'}
+  px.textAlign='center';const dk=[5,10,20,50,100].find(s=>r.dist/1000/s<=w/90)||100;for(let d=dk;d<r.dist/1000-dk*.3;d+=dk)if(Math.abs(x(d*1000)-x(r.dIn))>52)px.fillText(d+' km',x(d*1000),h-9);
+  px.fillStyle='#f0564a';px.fillRect(x(r.dIn)-1,T-4,2,h-T-B+4);px.fillStyle='#ffd3ce';px.fillText('Abwurf',Math.max(L+22,Math.min(w-30,x(r.dIn))),h-9);
+  // Legende
+  px.textAlign='left';let lx=L;const lg=w>560?['verdeckt','Radar sieht dich, Tiefflug schützt','Nahbereich','voll im Schussfeld']:['verdeckt','gesehen','Nahbereich','Schussfeld'];lg.forEach((t,i)=>{px.fillStyle=C[i];px.fillRect(lx,8,12,4);px.fillStyle='#c5d0d7';px.fillText(t,lx+17,10);lx+=px.measureText(t).width+32});
+  if(profX!=null){px.fillStyle='#fff';px.fillRect(x(profX),T,1.5,h-T-B)}}
+pc.addEventListener('pointermove',e=>{const r=routes[S.mode];if(!r)return;const w=pc.getBoundingClientRect().width;profX=Math.max(0,Math.min(r.dist,(e.offsetX-46)/(w-58)*r.dist));draw()});pc.addEventListener('pointerleave',()=>{profX=null;draw()});
+
+/* ---------- Start ---------- */
+(async()=>{try{
+  [D,M]=await Promise.all(['data/maps.json','data/planes.json'].map(async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u+' fehlt');return r.json()}));W=M.weapons;P=M.planes;
+  if(!D.maps[S.map])S.map='archipelago';await ask('init',{data:D});
+  $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin.`;
+  const h=decodeURIComponent(location.hash.slice(1)).split('/');drawLayers();
+  if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');refresh()}
+  else show('tree');
+  document.fonts?.ready.then(draw)
+}catch(e){console.error(e);$('#treeinfo').textContent='Die Daten konnten nicht geladen werden ('+e.message+'). Lade die Seite neu. Lokal geöffnet braucht sie einen kleinen Webserver, zum Beispiel: python -m http.server';}})();
