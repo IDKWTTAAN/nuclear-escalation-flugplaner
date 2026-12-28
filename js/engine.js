@@ -289,7 +289,7 @@ class Engine{
     const grp={};for(const t of F.T)(grp[t.oi]||=[]).push(t);
     const open=[];for(const oi in grp){const a=new Map();for(const t of grp[oi])this.each(m,t,st.P,[0],(c,l,v)=>a.set(c,(a.get(c)||0)+v));let n=0;a.forEach((v,c)=>{if(cls[c]!==9&&own[c]>=2&&Engine.cls(rate[c]-v)<own[c])n++});if(n)open.push({oi:+oi,km2:Math.round(n*(m.cell/1000)**2)})}
     open.sort((a,b)=>b.km2-a.km2);const all=cnt.reduce((a,b)=>a+b,0);
-    this.zk=key;return this.zv={n:N,cls,top,cnt:cnt.map(v=>v/all),open:open.slice(0,12)};
+    this.zk=key;return this.zv={n:N,cls,top,g:m.g0,cnt:cnt.map(v=>v/all),open:open.slice(0,12)};
   }
   /* Ein Punkt auf der Karte: Zone, Hoehe und wer schuld ist */
   probe(st,x,z){

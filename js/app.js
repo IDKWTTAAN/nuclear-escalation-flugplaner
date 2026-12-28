@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=8';
+const VER='?v=9';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -67,7 +67,7 @@ function show(v){S.view=v;$('#tree').hidden=v!=='tree';$('#plan').hidden=v!=='pl
 $$('#steps button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));$('#toTree').addEventListener('click',()=>show('tree'));
 $$('#mtabs button').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.p)}));
 function tab(p){$('#plan').dataset.p=p;$$('#mtabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));if(p==='map')resize()}
-function pick(u){const ch=S.p!==u;S.p=u;if(ch){S.force=null;S.era=eraOf(P[u].br);S.oi=null;S.mode=0}$('.gopen')?.remove();show('plan');tab('map');refresh();if(S.live&&!live.on)liveOn(1)}
+function pick(u){const ch=S.p!==u;S.p=u;if(ch){S.force=null;S.era=eraOf(P[u].br);S.oi=null;S.mode=0}$('.gopen')?.remove();show('plan');tab('map');refresh()}
 
 /* ---------- Einsatzdaten ---------- */
 const eraOf=r=>D.eras.findIndex(([a,b])=>r>=a&&r<=b);
@@ -113,6 +113,7 @@ async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join()
     routes.sort((a,b)=>a.risk-b.risk);{const q=routes[0]&&alts.find(q=>q.f===S.fam),k=routes[0]&&ranks.find(q=>q.oi===S.oi);if(q)q.risk=routes[0].risk;if(k&&!S.force)k.risk=routes[0].risk}if(!keep||S.mode>=routes.length)S.mode=0;step=-1;
     if(routes[0])S.hl=mainLayer(routes[S.mode]);
     await heatFor(S.hl);if(my!==seq)return;drawLayers();
+    if(S.live){const q=await ask('zones',{st:s});if(my!==seq)return;zones=q;zones.img=null}
     $('#busy').hidden=true;busy=0;drawLeft();drawRight();if(!keep)fitRoute();draw()
   }catch(e){if(my===seq){console.error(e);note('Fehler beim Rechnen: '+String(e.message).split('\n')[0])}}}
 const mainLayer=r=>{const d=[0,0,0];r.legs.forEach(l=>{if(!l.ph&&l.seen.length)d[l.l]+=l.d});return d.some(x=>x)?d.indexOf(Math.max(...d)):r.rel.l};
@@ -123,7 +124,7 @@ function best(){const site=q=>['sam_s','sam_l'].includes(objs()[q.oi].k),ok=rank
 function sel(label,val,opts,fn){return el('label',{},label,el('select',{on:{change:e=>fn(e.target.value)}},opts.map(([v,t])=>el('option',{value:v,selected:String(v)===String(val)},t))))}
 function drawBar(){const reset=()=>{S.oi=null;S.force=null;S.dead=[];S.spots=[];S.spawn=null;zones=null;closeTip()};
   $('#mapbar').replaceChildren(
-    el('div',{class:'seg'},[['Route planen',0],['Wo kann ich fliegen?',1]].map(([t,z])=>el('button',{type:'button','aria-pressed':String(S.zone===z),on:{click:()=>{if(S.zone===z)return;S.zone=z;closeTip();$('#profile').hidden=!!z;refresh(1).then(()=>{z?fit():fitRoute();draw()});setTimeout(resize)}}},t)),el('button',{type:'button','aria-pressed':String(!!S.live),on:{click:()=>liveOn(S.live?0:1)}},'Live')),
+    el('div',{class:'seg'},[['Route planen',0],['Wo kann ich fliegen?',1]].map(([t,z])=>el('button',{type:'button','aria-pressed':String(S.zone===z),on:{click:()=>{if(S.zone===z)return;S.zone=z;closeTip();$('#profile').hidden=!!z;refresh(1).then(()=>{z?fit():fitRoute();draw()});setTimeout(resize)}}},t))),
     sel('Karte',S.map,Object.entries(D.maps).map(([k,m])=>[k,m.n]),v=>{S.map=v;reset();view=null;refresh()}),
     sel('Mein Hauptflugfeld liegt im',S.side,sideList().map((s,i)=>[i,s.n]),v=>{S.side=+v;reset();refresh()}),
     sel('Gegner hat',S.foe,[['west','NATO-SAMs (HAWK, Patriot)'],['ost','Ost-SAMs (S-75, Buk, S-300)']],v=>{S.foe=v;reset();refresh()}),
@@ -307,7 +308,7 @@ function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o)
     if(mine&&['airfield','main'].includes(o.k))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{S.spawn=S.spawn===i?null:i;closeTip();refresh()}}},S.spawn===i?'Startfeld automatisch wählen':'Hier starte ich'));
     if(row.children.length)k.push(row)}return k}
 function placeTip(i,open){const t=$('#tip'),o=objs()[i];t.replaceChildren(...tipHtml(i,open));t.hidden=false;t.classList.toggle('open',!!open);const x=X(o.x),y=Z(o.z),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(6,Math.min(CW-w-6,x+18))+'px';t.style.top=Math.max(6,Math.min(CH-h-6,y-h/2))+'px'}
-function kill(i){const d=S.dead.includes(i);S.dead=d?S.dead.filter(x=>x!==i):[...S.dead,i];closeTip();refresh(1)}
+function kill(i){const d=S.dead.includes(i);liveKill(i,!d);S.dead=d?S.dead.filter(x=>x!==i):[...S.dead,i];closeTip();refresh(1)}
 /* Eigene Punkte: was der Spieler auf der Karte gesehen hat */
 const SPOT=[['convoy','Konvoi'],['column','Panzer/BMPs'],['spaa','Flugabwehr'],['sam_s','SAM'],['ship','Schiff'],['base','Depot/Gebäude']];
 function addSpot(k,x,z){const t=cfg().team,B=D.maps[S.map].v[cfg().variant],none=D.comps.findIndex(c=>!c.length);
@@ -331,7 +332,7 @@ function drawZones(){const O=objs(),z=zones,pct=v=>v>0&&v<.01?'unter 1 %':Math.r
   const leg=[['mindestens 15 m über Wasser, 25 m über Land. Die Höchsthöhe zeigt ein Klick.'],['Radar sieht dich. Über Wasser 15 bis 20 m, über Land knapp über den Bäumen.'],['Nahbereichsabwehr oder mehrere SAMs. Nur quer durch und ohne Umwege, auf Baumhöhe.'],['Erst wieder, wenn die SAMs dort zerstört sind.'],['Flugfeld-Abwehr, die immer wieder auftaucht. Daran änderst du nichts.']];
   const kids=[el('div',{class:'sec'},el('h3',{},'Wo kann ich fliegen?'),el('p',{class:'mu',style:'margin-bottom:10px'},'Gilt für den Tiefflug. Klick auf die Karte für Höhe und Grund.'),el('ul',{class:'zl'},ZN.map((n,i)=>el('li',{},el('i',{style:`background:${ZC[i]}`}),el('div',{},el('b',{},n),el('span',{class:'mu'},` ${pct(z.cnt[i])}`),el('p',{class:'mu'},leg[i][0]))))))];
   const op=z.open.filter(q=>!O[q.oi].me);if(op.length)kids.push(el('div',{class:'sec'},el('h3',{},'Diese Stellungen sperren am meisten'),el('p',{class:'mu',style:'margin-bottom:8px'},'Hak ab, was zerstört ist. Die Zonen rechnen sofort neu.'),el('ul',{class:'tl kl'},op.map(q=>{const o=O[q.oi],perm=o.k==='airfield'||o.k==='main';return el('li',{},el('span',{},el('b',{},oname(o)),el('span',{class:'mu'},` öffnet ${nf(q.km2)} km²`)),perm?el('span',{class:'mu'},'kommt wieder'):el('button',{class:'btn',type:'button',on:{click:()=>kill(q.oi)}},'Zerstört'))}))));
-  if(S.dead.length)kids.push(el('div',{class:'sec'},el('h3',{},'Zerstört'),el('ul',{class:'tl kl'},S.dead.map(i=>el('li',{},el('span',{},oname(O[i])),el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},'Steht wieder'))))));
+  if(S.dead.length&&!S.live)kids.push(el('div',{class:'sec'},el('h3',{},'Zerstört'),el('ul',{class:'tl kl'},S.dead.map(i=>el('li',{},el('span',{},oname(O[i])),el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},'Steht wieder'))))));
   $('#right').replaceChildren(...[liveSec(),...kids].filter(Boolean));liveBox()}
 function zoneImg(){if(zones.img)return zones.img;const n=zones.n,f=4,c=el('canvas',{width:n*f,height:n*f}),x=c.getContext('2d'),d=x.createImageData(n*f,n*f),RGB=ZC.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),A=[.42,.46,.56,.74,.84];
   for(let j=0;j<n*f;j++)for(let i=0;i<n*f;i++){const k=zones.cls[(n-1-(j/f|0))*n+(i/f|0)];if(k===9)continue;const q=(j*n*f+i)*4,p=RGB[k];d.data[q]=p[0];d.data[q+1]=p[1];d.data[q+2]=p[2];d.data[q+3]=255*(k===4&&((i+j)>>2)%3===0?.45:A[k])}
@@ -370,64 +371,6 @@ function paintProfile(){const b=pc.getBoundingClientRect(),r=routes[S.mode];if(!
   if(profX!=null){px.fillStyle='#fff';px.fillRect(x(profX),T,1.5,h-T-B)}}
 pc.addEventListener('pointermove',e=>{const r=routes[S.mode];if(!r)return;const w=pc.getBoundingClientRect().width;profX=Math.max(0,Math.min(r.dist,(e.offsetX-46)/(w-58)*r.dist));draw()});pc.addEventListener('pointerleave',()=>{profX=null;draw()});
 
-/* ---------- Live-Karte: War Thunder stellt seine Karte waehrend des Spiels unter localhost:8111 bereit ---------- */
-const live={on:0,from:null,o:[],t:0,last:0,src:null,err:'',key:'',map:null,first:0},GAME=/^http:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+):8111$/;
-const num=v=>typeof v==='number'&&isFinite(v);
-function liveIn(o,i){ // o: map_obj.json, i: map_info.json
-  if(!Array.isArray(o)||!i||!Array.isArray(i.map_min)||!Array.isArray(i.map_max)||![...i.map_min,...i.map_max].every(num))return;
-  const [x0,z0]=i.map_min,[x1,z1]=i.map_max,wx=x=>x0+x*(x1-x0),wz=y=>z1-y*(z1-z0);if(!(x1>x0&&z1>z0))return;
-  live.last=Date.now();live.err='';
-  live.o=o.slice(0,900).map(q=>{const c=Array.isArray(q['color[]'])?q['color[]'].map(Number):[1,3,5].map(k=>parseInt(String(q.color||'').slice(k,k+2),16)||0),f=num(q.sx)&&num(q.ex),x=f?(q.sx+q.ex)/2:q.x,y=f?(q.sy+q.ey)/2:q.y;if(!num(x)||!num(y))return null;
-    const me=q.icon==='Player',foe=c[0]>c[2]+40&&c[0]>c[1]+40;return{type:String(q.type||''),icon:String(q.icon||''),x:wx(x),z:wz(y),dx:num(q.dx)?q.dx:0,dy:num(q.dy)?q.dy:0,foe,me}}).filter(Boolean);
-  const me=live.o.find(q=>q.me);live.pos=me?[me.x,me.z]:null;
-  const near=detect();if(near)return; liveSpots();draw()}
-/* Karte, Seite und Gegner an den Flugfeldern erkennen */
-function detect(){const f=live.o.filter(q=>q.type==='airfield');if(f.length<2)return 0;let b=null;
-  for(const id in D.maps)for(const v of['a','b'])for(const t of[1,2]){const A=D.maps[id].v[v].filter(o=>o.k==='airfield'||o.k==='main');let n=0;for(const q of f)if(A.some(o=>(o.t!==t)===q.foe&&Math.hypot(o.x-q.x,o.z-q.z)<2500))n++;
-    const cur=id===S.map&&v===cfg().variant&&t===cfg().team;if(n>=2&&n>=f.length*.6&&(!b||n>b.n||n===b.n&&cur))b={n,id,v,t}}
-  live.map=b?b.id:null;if(!b)return 0;const k=[b.id,b.v,b.t].join();if(live.key===k||b.id===S.map&&b.v===cfg().variant&&b.t===cfg().team){live.key=k;return 0}
-  live.key=k;S.map=b.id;S.foe=b.t===2?'ost':'west';const mn=D.maps[b.id].v[b.v].find(o=>o.k==='main'&&o.t===b.t),sd=sideList();S.side=Math.hypot(mn.x-sd[0].x,mn.z-sd[0].z)<5000?0:1;
-  S.oi=null;S.dead=[];S.spots=[];S.spawn=null;S.force=null;view=null;closeTip();refresh();return 1}
-/* Einzelne Fahrzeuge zu Zielen buendeln. Was schon auf der Karte steht, bleibt weg */
-const LK=q=>/air.?def|spaa|sam/i.test(q.icon)?'spaa':/ship|boat|destroyer|cruiser|frigate|carrier/i.test(q.icon+q.type)?'ship':/track|tank|medium|heavy|light/i.test(q.icon)?'column':/wheel|truck/i.test(q.icon)?'convoy':null;
-function liveSpots(){if(!loaded[S.map]||busy||!live.map||Date.now()-live.t<8000)return;live.t=Date.now();const t=cfg().team,B=D.maps[S.map].v[cfg().variant],cl=[];
-  for(const q of live.o){if(!q.foe||!/ground_model|ship/i.test(q.type))continue;const k=LK(q);if(!k||B.some(o=>o.t!==t&&(k==='ship')===(o.k==='ship')&&(o.p||[[o.x,o.z]]).some(p=>Math.hypot(p[0]-q.x,p[1]-q.z)<(k==='ship'?6000:1500))))continue;
-    let c=cl.find(c=>(c.k==='ship')===(k==='ship')&&Math.hypot(c.x-q.x,c.z-q.z)<2000);if(!c)cl.push(c={x:q.x,z:q.z,n:0,ks:{}});c.x=(c.x*c.n+q.x)/(c.n+1);c.z=(c.z*c.n+q.z)/(c.n+1);c.n++;c.ks[k]=(c.ks[k]||0)+1;c.k=Object.entries(c.ks).sort((a,b)=>b[1]-a[1])[0][0]}
-  const old=S.spots.filter(o=>o.live),nw=cl.sort((a,b)=>b.n-a.n).slice(0,24),mv=Math.hypot((live.pos?.[0]??0)-(live.from?.[0]??0),(live.pos?.[1]??0)-(live.from?.[1]??0));
-  const same=old.length===nw.length&&nw.every(c=>old.some(o=>o.k===c.k&&Math.hypot(o.x-c.x,o.z-c.z)<900));
-  if(same&&!(S.here&&mv>6000)&&live.first)return;live.first=1;
-  const cur=S.oi!=null?objs()[S.oi]:null,man=S.spots.filter(o=>!o.live),none=D.comps.findIndex(c=>!c.length);live.from=live.pos;
-  const like=k=>k==='spaa'?B.find(o=>o.k==='cover'&&o.t!==t):k==='ship'?[...B,...Object.values(D.maps).flatMap(m=>m.v.a)].find(o=>o.k==='ship'&&o.t!==t&&o.c==='frigate'):null;
-  S.spots=[...man,...nw.map(c=>({k:c.k,t:3-t,i:1,me:1,live:1,n:c.n,x:Math.round(c.x),z:Math.round(c.z),e:like(c.k)?.e||D.eras.map(()=>none)}))];
-  if(cur&&cur.live){const j=S.spots.map((o,i)=>[o,i]).filter(([o])=>o.live&&o.k===cur.k).sort((a,b)=>Math.hypot(a[0].x-cur.x,a[0].z-cur.z)-Math.hypot(b[0].x-cur.x,b[0].z-cur.z))[0];S.oi=j&&Math.hypot(j[0].x-cur.x,j[0].z-cur.z)<6000?baseN()+j[1]:null}
-  else if(cur&&cur.me)S.oi=baseN()+S.spots.indexOf(cur);
-  if(typeof openTip==='number'&&openTip>=baseN())closeTip();refresh(1)}
-async function livePull(){const g=async u=>{const r=await fetch('http://localhost:8111/'+u,{targetAddressSpace:'loopback',cache:'no-store',signal:AbortSignal.timeout(4000)});return r.json()};const [o,i]=await Promise.all([g('map_obj.json'),g('map_info.json')]);liveIn(o,i)}
-function liveOn(b){live.on=b;S.live=b;clearInterval(live.iv);live.key='';live.first=0;live.t=0;if(!b){live.o=[];live.from=live.pos=null;S.here=0;const c=S.oi!=null&&objs()[S.oi]?.live;S.spots=S.spots.filter(o=>!o.live);if(c)S.oi=null;S.live=0;refresh(1);return}
-  let n=0,pend=0;const tick=async()=>{if(document.hidden&&!opener)return;if(opener&&!opener.closed){opener.postMessage('nefp','*');if(live.last&&Date.now()-live.last>6000)live.err='weg'}
-    else if(!pend&&(n<3||live.last)){pend=1;n++;try{await livePull()}catch(e){live.err=live.last&&Date.now()-live.last<6000?'':'zu'}pend=0}
-    liveBox()};live.iv=setInterval(tick,1000);tick();drawBar();S.zone?drawZones():routes.length&&drawRight();liveBox()}
-addEventListener('message',e=>{if(!live.on||!opener||e.source!==opener||!GAME.test(e.origin)||!e.data||e.data.nefp!==1)return;liveIn(e.data.o,e.data.i)});
-const BM=()=>`javascript:(()=>{const U=${JSON.stringify(location.origin+location.pathname+'#live')},O=${JSON.stringify(location.origin)};open(U,'_blank');addEventListener('message',async e=>{if(e.origin!==O||e.data!=='nefp')return;try{const g=u=>fetch('/'+u).then(r=>r.json()),[o,i]=await Promise.all([g('map_obj.json'),g('map_info.json')]);e.source.postMessage({nefp:1,o,i},O)}catch(x){}})})()`;
-function liveSec(){return S.live?el('div',{class:'sec',id:'live'}):null}
-let liveSig='';function liveBox(){const b=$('#live');if(!b)return;const ok=live.last&&Date.now()-live.last<6000,O=objs(),fo=live.o.filter(q=>q.foe&&/aircraft/i.test(q.type)),me=live.pos;
-  const near=me?fo.map(q=>Math.hypot(q.x-me[0],q.z-me[1])).sort((a,b)=>a-b)[0]:null,tg=ranks.filter(q=>O[q.oi]?.live&&!S.zone).slice(0,5);
-  const sig=JSON.stringify([ok,live.map,live.err,live.o.length,fo.length,near&&Math.round(near/1000),tg.map(q=>[q.oi,q.risk]),S.oi,S.here,!!me,busy]);if(sig===liveSig&&b.children.length)return;liveSig=sig;
-  const kids=[el('h3',{},'Live aus dem Spiel')];
-  if(ok){kids.push(el('p',{},live.map?`Verbunden, ${D.maps[live.map].n}. ${live.o.length} Objekte auf der Spielkarte.`:'Verbunden, aber die Karte passt zu keiner der vier Nuclear-Escalation-Karten.'));
-    if(near!=null)kids.push(el('p',{class:near<15000?'am':'mu'},`Nächster sichtbarer Gegnerjäger: ${km(near)}.`));
-    if(tg.length)kids.push(el('h4',{style:'margin:10px 0 4px'},'Fahrende Ziele, bestes zuerst'),el('ul',{class:'tl'},tg.map(q=>{const o=O[q.oi];return el('li',{},el('button',{type:'button','aria-pressed':String(q.oi===S.oi),on:{click:()=>target(q.oi)}},el('span',{},KIND[o.k]),lvEl(q.risk),el('span',{class:'mu'},`${o.n} Fahrzeug${o.n>1?'e':''}${me?', '+km(Math.hypot(o.x-me[0],o.z-me[1]))+' entfernt':''}`)))})));
-    else if(live.map&&!S.zone)kids.push(el('p',{class:'mu'},'Gerade sind keine zusätzlichen Bodenziele auf der Spielkarte.'));
-    if(me)kids.push(el('label',{style:'display:flex;gap:8px;align-items:center;margin-top:9px'},el('input',{type:'checkbox',checked:!!S.here,on:{change:e=>{S.here=e.target.checked?1:0;live.from=live.pos;refresh(1)}}}),'Route ab meiner Position'))}
-  else{kids.push(el('p',{},live.err?'Kein Kontakt zum Spiel.':'Suche das laufende Spiel …'),
-    el('p',{class:'mu',style:'margin-top:6px'},'War Thunder zeigt seine Karte während eines Gefechts selbst im Browser an. So holst du sie hierher:'),
-    el('ol',{class:'lv-h'},el('li',{},'Zieh diesen Knopf in deine Lesezeichenleiste: ',el('a',{class:'btn pri',href:BM(),on:{click:e=>e.preventDefault()}},'Flugplaner live')),el('li',{},'Im Gefecht ',el('a',{href:'http://localhost:8111',target:'_blank',rel:'noopener'},'localhost:8111'),' öffnen. Dort siehst du die Spielkarte.'),el('li',{},'Auf dieser Seite das Lesezeichen anklicken. Der Flugplaner öffnet sich verbunden. Den Tab mit der Spielkarte offen lassen.')),
-    el('p',{class:'mu'},'Fragt der Browser nach Zugriff auf Apps auf diesem Gerät, kannst du auch das erlauben. Dann klappt es eventuell ohne Lesezeichen.'))}
-  b.replaceChildren(...kids)}
-function paintLive(){if(!S.live)return;for(const q of live.o){if(q.type==='airfield'||/respawn/.test(q.type))continue;const x=X(q.x),y=Z(q.z),c=q.me?'#fff':q.foe?'#ff4a3d':'#5fc0ff';
-    if(q.me||/aircraft/i.test(q.type)){arrow(x,y,Math.atan2(q.dy,q.dx),q.me?13:10,'#0c1216');arrow(x,y,Math.atan2(q.dy,q.dx),q.me?10:7.5,c)}
-    else{cx.fillStyle='#0c1216';cx.fillRect(x-4,y-4,8,8);cx.fillStyle=c;cx.fillRect(x-2.5,y-2.5,5,5)}}}
-
 /* ---------- Start ---------- */
 (async()=>{try{
   [D,M]=await Promise.all(['data/maps.json','data/planes.json'].map(async u=>{const r=await fetch(u+VER);if(!r.ok)throw new Error(u+' fehlt');return r.json()}));W=M.weapons;P=M.planes;
@@ -435,7 +378,8 @@ function paintLive(){if(!S.live)return;for(const q of live.o){if(q.type==='airfi
   $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin.`;
   const wantLive=location.hash==='#live';let hs=location.hash.slice(1);if(wantLive){try{hs=JSON.parse(localStorage.getItem('nefp')||'{}').hash||''}catch(e){hs=''}}
   const h=decodeURIComponent(hs).split('/');drawLayers();
-  if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;if(FAM[h[7]])S.force=h[7];M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');if(wantLive)S.live=1;refresh();if(wantLive)liveOn(1)}
-  else{if(wantLive)S.live=1;show('tree')}
+  if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;if(FAM[h[7]])S.force=h[7];M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');refresh();if(wantLive)liveOn(1)}
+  else{show('tree');if(wantLive)liveOn(1)}
+  $('#livebtn').addEventListener('click',()=>liveOn(live.on?0:1))
   document.fonts?.ready.then(draw)
 }catch(e){console.error(e);$('#treeinfo').textContent='Die Daten konnten nicht geladen werden ('+e.message+'). Lade die Seite neu. Lokal geöffnet braucht sie einen kleinen Webserver, zum Beispiel: python -m http.server';}})();

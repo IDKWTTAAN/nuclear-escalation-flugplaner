@@ -17,7 +17,15 @@ Das Gelände ist mit 64 m (kleine Karten) bzw. 128 m Auflösung hinterlegt. Rake
 
 ## Live
 
-„Live“ liest die Karte, die War Thunder während eines Gefechts unter `localhost:8111` bereitstellt: eigene Position, sichtbare Fahrzeuge und Flugzeuge. Dafür den Knopf „Flugplaner live“ in die Lesezeichenleiste ziehen, im Gefecht `localhost:8111` öffnen und das Lesezeichen anklicken. Angezeigt wird nur, was auch die Spielkarte zeigt. Die Daten bleiben im Browser.
+„Live verbinden“ liest die Schnittstelle, die War Thunder während eines Gefechts selbst unter `localhost:8111` anbietet. Der Browser fragt beim ersten Mal nach Zugriff auf Apps auf diesem Gerät. Danach laufen von selbst:
+
+- Flugzeug, Karte, Seite und Match-BR einstellen, eigene Position und sichtbare Gegner zeigen
+- Zonen überwachen und per Sprache warnen (Zone hier, Zone voraus, zu hoch, Gegnerjäger), auf Englisch oder Deutsch
+- zerstörte Stellungen aus dem Kampfprotokoll übernehmen und die Zonen neu rechnen. Frühwarnradare und Depots kommen nach 15, Flak an Depots und SAMs nach 12 Minuten zurück. SAM-Stellungen haben keinen Zeitgeber.
+
+Das Protokoll nennt keinen Ort. Eigene Treffer werden über die eigene Position zugeordnet (dafür den Spielernamen eintragen), Treffer anderer nur, wenn es eindeutig genug ist. Sonst fragt die Seite nach. Angezeigt wird nur, was auch die Spielkarte zeigt. Die Daten bleiben im Browser.
+
+`tools/build_names.py` erzeugt die Einheitennamen des Protokolls in allen Spielsprachen.
 
 ## Eigene Angaben
 
