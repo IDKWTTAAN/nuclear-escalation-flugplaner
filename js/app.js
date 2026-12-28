@@ -1,4 +1,6 @@
 'use strict';
+/* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
+const VER='?v=3';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -18,13 +20,13 @@ const save=()=>{try{localStorage.setItem('nefp-kills',JSON.stringify(kills));loc
   if(S.p&&S.view==='plan')history.replaceState(null,'','#'+[S.p,S.map,S.side,S.foe,S.era,S.phase,S.oi??''].join('/'));else history.replaceState(null,'',location.pathname+location.search)};
 
 /* ---------- Rechenkern im Hintergrund ---------- */
-const wk=new Worker('js/engine.js'),wait={};let wid=0;
+const wk=new Worker('js/engine.js'+VER),wait={};let wid=0;
 wk.onmessage=e=>{const w=wait[e.data.id];delete wait[e.data.id];e.data.err?w[1](new Error(e.data.err)):w[0](e.data.r)};
 wk.onerror=e=>note('Der Routenrechner konnte nicht starten: '+e.message);
 const ask=(op,a={})=>new Promise((r,j)=>{const id=++wid;wait[id]=[r,j];wk.postMessage({op,id_:id,...a})});
 const loaded={},imgs={};
 function loadImg(src){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('Bild fehlt: '+src));i.src=src})}
-async function needMap(id){return loaded[id]||=(async()=>{const [h,i]=await Promise.all([loadImg(`data/h_${id}.png`),loadImg(`img/maps/${id}.webp`)]);imgs[id]=i;
+async function needMap(id){return loaded[id]||=(async()=>{const [h,i]=await Promise.all([loadImg(`data/h_${id}.png${VER}`),loadImg(`img/maps/${id}.webp`)]);imgs[id]=i;
   const c=el('canvas',{width:1024,height:1024}),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(h,0,0);await ask('map',{id,rgba:x.getImageData(0,0,1024,1024).data})})()}
 function note(t){$('#busy').hidden=false;$('#busy').textContent=t}
 
@@ -300,7 +302,7 @@ pc.addEventListener('pointermove',e=>{const r=routes[S.mode];if(!r)return;const 
 
 /* ---------- Start ---------- */
 (async()=>{try{
-  [D,M]=await Promise.all(['data/maps.json','data/planes.json'].map(async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u+' fehlt');return r.json()}));W=M.weapons;P=M.planes;
+  [D,M]=await Promise.all(['data/maps.json','data/planes.json'].map(async u=>{const r=await fetch(u+VER);if(!r.ok)throw new Error(u+' fehlt');return r.json()}));W=M.weapons;P=M.planes;
   if(!D.maps[S.map])S.map='archipelago';await ask('init',{data:D});
   $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin.`;
   const h=decodeURIComponent(location.hash.slice(1)).split('/');drawLayers();
