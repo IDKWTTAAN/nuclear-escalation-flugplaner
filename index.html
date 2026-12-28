@@ -8,14 +8,16 @@
 <meta name="theme-color" content="#12191f">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2312191f'/><path d='M5 25C9 25 9 9 16 9s7 8 11 8' stroke='%23ffb52e' stroke-width='3.4' fill='none' stroke-linecap='round'/><circle cx='27' cy='17' r='3' fill='%23f0564a'/></svg>">
 <link rel="preload" href="fonts/bsc500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=9">
+<link rel="stylesheet" href="css/app.css?v=10">
 </head>
 <body>
 <header id="top">
   <button class="brand" id="toTree" type="button">Nuclear Escalation <b>Flugplaner</b></button>
   <nav id="steps" aria-label="Ansicht">
-    <button type="button" data-view="tree" aria-current="page">Flugzeug</button>
+    <button type="button" data-view="tree" aria-current="page">Flugzeuge</button>
+    <button type="button" data-view="garage">Garage</button>
     <button type="button" data-view="plan" disabled>Einsatz</button>
+    <button type="button" data-view="rank">Rang</button>
   </nav>
   <button type="button" id="livebtn" aria-pressed="false">Live verbinden</button>
   <div class="search"><input id="q" type="search" placeholder="Flugzeug suchen, z. B. F-4E" aria-label="Flugzeug suchen" autocomplete="off"><div id="hits" hidden></div></div>
@@ -27,11 +29,13 @@
     <div class="treebar"><p id="treeinfo"></p><label><input type="checkbox" id="showEvent"> Event- und Marktplatz-Flugzeuge zeigen</label></div>
     <div class="treewrap"><div id="grid"></div></div>
   </section>
+  <section id="garage" class="scroll" hidden aria-label="Garage"></section>
+  <section id="rank" class="scroll" hidden aria-label="Rang"></section>
   <section id="plan" hidden aria-label="Einsatzplanung">
-    <div class="tabs" id="mtabs"><button data-p="left">Beladung</button><button data-p="map" aria-pressed="true">Karte</button><button data-p="right">Flugplan</button></div>
+    <div class="tabs" id="mtabs"><button data-p="left">Beladung</button><button data-p="map" aria-pressed="true">Karte</button><button data-p="right">Auftrag</button></div>
     <aside id="left" class="panel"></aside>
     <div id="center">
-      <div id="mapbar"></div>
+      <div id="mapbar"></div><div id="mission" hidden></div>
       <div id="mapbox"><canvas id="map" tabindex="0" aria-label="Einsatzkarte. Ziele lassen sich auch in der Liste wählen."></canvas>
         <div id="tip" hidden></div><div id="layers"></div><div id="zoom"><button data-z="1" aria-label="Vergrößern">+</button><button data-z="-1" aria-label="Verkleinern">−</button><button data-z="0" aria-label="Route einpassen">⤢</button></div><div id="hud" role="status" hidden></div><div id="busy" hidden>Rechne …</div></div>
       <div id="profile"><canvas id="prof" aria-label="Höhenprofil der Route"></canvas></div>
@@ -40,7 +44,10 @@
   </section>
 </main>
 <footer id="foot"></footer>
-<script src="js/live.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/weapons.js?v=10"></script>
+<script src="js/sound.js?v=10"></script>
+<script src="js/garage.js?v=10"></script>
+<script src="js/live.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

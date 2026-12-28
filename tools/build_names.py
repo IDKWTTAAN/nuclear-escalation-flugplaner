@@ -12,12 +12,13 @@ def add(k,row):
         if len(v)>2: N.setdefault(v,[]); k in N[v] or N[v].append(k)
 for r in rows('units.csv'):
     if r and r[0].endswith('_1') and r[0][:-2] in U: add(r[0][:-2],r)
-V=[]
+V=[];AV=[]
 import glob
 for f in glob.glob(L+'*.csv'):
     for r in rows(f.split('/')[-1]):
         if not r: continue
         if r[0]=='NET_UNIT_KILLED_GM': V=sorted({cl(v) for v in r[1:22] if cl(v)})
+        if r[0]=='NET_UNIT_KILLED_FM': AV=sorted({cl(v) for v in r[1:22] if cl(v)})
         for a,b in(('fuel_storage','#fuel'),('ammo_storage','#ammo'),('tank_storage','#base')):
             if r[0]=='structures/'+a: add(b,r)
 miss=U-{u for q in N.values() for u in q}
@@ -27,5 +28,5 @@ for u in U:
     g=glob.glob(f'{DM}/aces.vromfs.bin_u/gamedata/units/*/{u}.blkx')
     r=g and json.load(open(g[0])).get('onRadarAs')
     if isinstance(r,str): I[u]=''.join(w.upper() if w in('sam','ifv','mlrs','tbm') else w.capitalize() for w in r.split('_'))
-json.dump({'verbs':V,'icons':I,'names':N},open(f'{OUT}/data/names.json','w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'verbs':V,'air':AV,'icons':I,'names':N},open(f'{OUT}/data/names.json','w'),ensure_ascii=False,separators=(',',':'))
 print(len(N),'Namen, ohne Namen:',miss,V[:4])

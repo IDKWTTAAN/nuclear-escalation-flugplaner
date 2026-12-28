@@ -15,12 +15,20 @@ Die zweite Ansicht färbt die Karte für den Tiefflug grün, gelb, rot und tiefr
 
 Das Gelände ist mit 64 m (kleine Karten) bzw. 128 m Auflösung hinterlegt. Raketen mit eigenem Suchkopf gelten auch hinter Bergen als Gefahr, wenn ein anderes Radar das Flugzeug sieht. Gefahrenwerte sind Schätzungen.
 
+## Garage, Vorschlag, Rang
+
+In der Garage stehen die eigenen Flugzeuge. „Ich starte hier“ auf einem eigenen Flugfeld vergleicht sie für den gewählten Einsatz und schlägt Ziel, Flugzeug und Waffen vor. Gerade sichtbare fahrende Ziele haben Vorrang. Der Rang zählt eigene Treffer aus dem Kampfprotokoll mit Punkten dieser Seite. Alles liegt im lokalen Speicher des Browsers.
+
+## Töne
+
+Ohne eigene Dateien spielt die Seite kurze Hinweistöne. Wie eigene Ansagen eingebaut werden, steht in `sounds/README.md`.
+
 ## Live
 
 „Live verbinden“ liest die Schnittstelle, die War Thunder während eines Gefechts selbst unter `localhost:8111` anbietet. Der Browser fragt beim ersten Mal nach Zugriff auf Apps auf diesem Gerät. Danach laufen von selbst:
 
 - Flugzeug, Karte, Seite und Match-BR einstellen, eigene Position und sichtbare Gegner zeigen
-- Zonen überwachen und per Sprache warnen (Zone hier, Zone voraus, zu hoch, Gegnerjäger), auf Englisch oder Deutsch
+- Zonen überwachen und mit Ton und Text warnen (Zone hier, Zone voraus, zu hoch, Gegnerjäger, neue Flugabwehr in der Nähe)
 - zerstörte Stellungen aus dem Kampfprotokoll übernehmen und die Zonen neu rechnen. Frühwarnradare und Depots kommen nach 15, Flak an Depots und SAMs nach 12 Minuten zurück. SAM-Stellungen haben keinen Zeitgeber.
 
 Das Protokoll nennt keinen Ort. Eigene Treffer werden über die eigene Position zugeordnet (dafür den Spielernamen eintragen), Treffer anderer nur, wenn es eindeutig genug ist. Sonst fragt die Seite nach. Angezeigt wird nur, was auch die Spielkarte zeigt. Die Daten bleiben im Browser.

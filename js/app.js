@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=9';
+const VER='?v=10';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -11,12 +11,12 @@ const ROLE={sead:'SAM-Stellung',depot:'Depots',field:'Flugfeld',cas:'Frontziele'
 const KIND={main:'Hauptflugfeld',airfield:'Flugfeld',fuel:'Treibstofflager',ammo:'Munitionslager',base:'Fahrzeugdepot',strong:'Stützpunkt',sam_s:'SAM',sam_l:'SAM',ewr:'Frühwarnradar',cover:'Nahbereichsabwehr',spaa:'Nahbereichsabwehr',coast:'Küstenbatterie',mlrs:'Raketenartillerie',tbm:'Boden-Boden-Rakete',ship:'Kriegsschiff',convoy:'Konvoi',column:'Panzerkolonne'};
 const SYS=[['m192_early','HAWK'],['m192','I-HAWK'],['m901','Patriot'],['samp_t','SAMP/T'],['chusam','Chu-SAM'],['5p85se','S-300PS'],['s_75','S-75'],['9a310m1','Buk-M1'],['9a310','Buk'],['buk_m3','Buk-M3']];
 const GK={sarh:'Radar, vom Boden geführt',arh:'Radar, eigener Suchkopf',saclos:'Funkkommando',ir:'Infrarot',gun:'Kanone'};
-const WK={arm:'Anti-Radar-Rakete',glide:'Gleitbombe',gps:'GPS-Bombe',lgb:'Laserbombe',tv:'TV/IR-Bombe',cruise:'Marschflugkörper',agm:'Luft-Boden-Rakete',drag:'Hochwiderstandsbombe',bomb:'Freifallbombe',cluster:'Streubombe',rocket:'Raketen',aam_arh:'Radar, Fire-and-Forget',aam_sarh:'Radar, halbaktiv',aam_ir:'Infrarot',aam_man:'Leitstrahl',asm:'Seezielrakete'};
+const WK={arm:'Anti-Radar-Rakete',glide:'Gleitbombe',gps:'GPS-Bombe',lgb:'Laserbombe',tv:'TV/IR-Bombe',cruise:'Marschflugkörper',agm:'Luft-Boden-Rakete',drag:'Hochwiderstandsbombe',bomb:'Freifallbombe',cluster:'Streubombe',rocket:'Raketen',aam_arh:'Radar, Fire-and-Forget',aam_sarh:'Radar, halbaktiv',aam_ir:'Infrarot',aam_man:'Leitstrahl',asm:'Seezielrakete',fire:'Brandbombe'};
 const LAY=['Baumhöhe','2500 m','9000 m'],PH=['Early Game','Mid Game','Late Game'];
-let D,M,W,P,S={view:'tree',nation:'usa',p:null,map:'archipelago',side:0,foe:'west',era:8,phase:0,oi:null,mode:0,zone:0,live:0,here:0,spots:[],spawn:null,force:null,fam:null,dead:[],hl:1,layers:{sam:1,air:1,obj:0,near:1,rings:0}};
+let D,M,W,P,S={view:'tree',nation:'usa',p:null,map:'archipelago',side:0,foe:'west',era:8,phase:0,oi:null,mode:0,zone:0,rt:1,tab:'auftrag',live:0,here:0,spots:[],spawn:null,force:null,fam:null,dead:[],hl:1,layers:{sam:1,air:1,obj:0,near:1,rings:0}};
 let kills={},ranks=[],routes=[],alts=[],starts=[],heat={},busy=0,seq=0,pinMode=false,over=null,view=null,step=-1,openTip=null,profX=null;
-try{kills=JSON.parse(localStorage.getItem('nefp-kills')||'{}');const o=JSON.parse(localStorage.getItem('nefp')||'{}');for(const k of['nation','map','side','foe','phase'])if(o[k]!=null)S[k]=o[k]}catch(e){}
-const save=()=>{try{localStorage.setItem('nefp-kills',JSON.stringify(kills));localStorage.setItem('nefp',JSON.stringify({nation:S.nation,map:S.map,side:S.side,foe:S.foe,phase:S.phase,hash:S.p&&S.view==='plan'?[S.p,S.map,S.side,S.foe,S.era,S.phase].join('/'):undefined}))}catch(e){}
+try{kills=JSON.parse(localStorage.getItem('nefp-kills')||'{}');const o=JSON.parse(localStorage.getItem('nefp')||'{}');for(const k of['nation','map','side','foe','phase','zone'])if(o[k]!=null)S[k]=o[k]}catch(e){}
+const save=()=>{try{localStorage.setItem('nefp-kills',JSON.stringify(kills));localStorage.setItem('nefp',JSON.stringify({nation:S.nation,map:S.map,side:S.side,foe:S.foe,phase:S.phase,zone:S.zone,hash:S.p&&S.view==='plan'?[S.p,S.map,S.side,S.foe,S.era,S.phase].join('/'):undefined}))}catch(e){}
   if(S.p&&S.view==='plan')history.replaceState(null,'','#'+[S.p,S.map,S.side,S.foe,S.era,S.phase,S.oi??'',S.force||''].join('/'));else history.replaceState(null,'',location.pathname+location.search)};
 
 /* ---------- Rechenkern im Hintergrund ---------- */
@@ -33,7 +33,7 @@ function note(t){$('#busy').hidden=false;$('#busy').textContent=t}
 /* ---------- Forschungsbaum ---------- */
 const img=u=>`img/planes/${u.toLowerCase()}.webp`;
 function slot(u,arr){const p=P[u],low=p.br<23;
-  const b=el('button',{type:'button',class:`slot ${p.p?'p-'+p.p:''} ${low?'low':''} ${S.p===u?'sel':''} ${arr?'arr':''}`,'aria-disabled':low||null,title:low?`${p.n}: erst ab BR 8.7 im Modus erlaubt`:p.f,on:{click:e=>{e.stopPropagation();if(!low)pick(u)}}},el('img',{src:img(u),alt:'',loading:'lazy'}),el('span',{class:'n'+(p.n.length>14?' lg':'')},p.n),el('span',{class:'b'},brT(p.br)));return b}
+  const b=el('button',{type:'button',class:`slot ${p.p?'p-'+p.p:''} ${low?'low':''} ${S.p===u?'sel':''} ${arr?'arr':''}`,'aria-disabled':low||null,title:low?`${p.n}: erst ab BR 8.7 im Modus erlaubt`:p.f,on:{click:e=>{e.stopPropagation();if(!low)pick(u)}}},el('img',{src:img(u),alt:'',loading:'lazy'}),el('span',{class:'n'+(p.n.length>14?' lg':'')},p.n),el('span',{class:'b'},brT(p.br)));if(low)return b;const g=el('button',{type:'button',class:'gplus','aria-pressed':String(own(u)),'aria-label':`${p.n} ${own(u)?'aus der Garage nehmen':'in die Garage'}`,title:own(u)?'In deiner Garage':'In die Garage',on:{click:e=>{e.stopPropagation();toggleOwn(u);g.setAttribute('aria-pressed',String(own(u)));g.textContent=own(u)?'✓':'+'}}},own(u)?'✓':'+');return el('div',{class:'sl'+(arr?' arr':'')},b,g)}
 function drawTree(){
   $('#nations').replaceChildren(...M.nations.map(n=>el('button',{type:'button',role:'tab','aria-selected':String(n.id===S.nation),on:{click:()=>{S.nation=n.id;save();drawTree();$('.treewrap').scrollTo(0,0)}}},el('img',{src:`img/flags/${n.id}.svg`,alt:''}),NAT[n.id])));
   $('#treeinfo').textContent='Such dein Flugzeug wie im Spiel. Nuclear Escalation braucht mindestens BR 8.7, darunter ist ausgegraut. Ränge I bis IV fehlen deshalb.';
@@ -52,7 +52,7 @@ function drawTree(){
   g.replaceChildren(...ch);
 }
 function openGroup(b,it){$('.gopen')?.remove();const g=$('#grid'),r=b.getBoundingClientRect(),q=g.getBoundingClientRect();
-  const d=el('div',{class:'gopen',style:`left:${r.left-q.left-10}px;top:${r.top-q.top-10}px`},it.v.map(u=>slot(u)));g.append(d);$('button',d).focus()}
+  const d=el('div',{class:'gopen',style:`left:${r.left-q.left-10}px;top:${r.top-q.top-10}px`},it.v.map(u=>slot(u)));g.append(d);$('button',d)?.focus()}
 document.addEventListener('click',e=>{if(!e.target.closest('.gopen'))$('.gopen')?.remove();if(!e.target.closest('.search'))$('#hits').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('.gopen')?.remove();$('#hits').hidden=true;closeTip();setPin(false)}});
 const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'');
@@ -63,11 +63,11 @@ let hi=0;function search(){const q=norm($('#q').value),h=$('#hits');if(!q){h.hid
 $('#q').addEventListener('input',search);
 $('#q').addEventListener('keydown',e=>{const b=$$('#hits button');if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();b[hi]?.classList.remove('on');hi=Math.max(0,Math.min(b.length-1,hi+(e.key==='ArrowDown'?1:-1)));b[hi]?.classList.add('on');b[hi]?.scrollIntoView({block:'nearest'})}if(e.key==='Enter')b[hi]?.click()});
 $('#showEvent').addEventListener('change',drawTree);
-function show(v){S.view=v;$('#tree').hidden=v!=='tree';$('#plan').hidden=v!=='plan';$$('#steps button').forEach(b=>{b.toggleAttribute('aria-current',b.dataset.view===v);if(b.dataset.view==='plan')b.disabled=!S.p});if(v==='tree')drawTree();save();if(v==='plan')resize()}
+function show(v){S.view=v;for(const k of['tree','plan','garage','rank'])$('#'+k).hidden=v!==k;$$('#steps button').forEach(b=>{b.toggleAttribute('aria-current',b.dataset.view===v);if(b.dataset.view==='plan')b.disabled=!S.p});if(v==='tree')drawTree();if(v==='garage')drawGarage();if(v==='rank')drawRank();save();if(v==='plan'){resize();if(S.p&&!busy&&!routes.length)refresh()}}
 $$('#steps button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));$('#toTree').addEventListener('click',()=>show('tree'));
 $$('#mtabs button').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.p)}));
 function tab(p){$('#plan').dataset.p=p;$$('#mtabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));if(p==='map')resize()}
-function pick(u){const ch=S.p!==u;S.p=u;if(ch){S.force=null;S.era=eraOf(P[u].br);S.oi=null;S.mode=0}$('.gopen')?.remove();show('plan');tab('map');refresh()}
+function pick(u){const ch=S.p!==u;S.p=u;if(ch){S.force=null;S.era=eraOf(P[u].br);S.oi=null;S.mode=0;adv=null}$('.gopen')?.remove();show('plan');tab('map');refresh()}
 
 /* ---------- Einsatzdaten ---------- */
 const eraOf=r=>D.eras.findIndex(([a,b])=>r>=a&&r<=b);
@@ -105,7 +105,6 @@ const LV=r=>r<.3?0:r<.8?1:r<1.7?2:3,LVT=['Gut machbar','Riskant','Sehr riskant',
 let lastCfg='',zones=null;
 async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join();if(ck!==lastCfg){lastCfg=ck;routes=[];ranks=[];heat={}}save();drawBar();drawLeft();busy=1;$('#busy').hidden=false;$('#busy').textContent='Rechne …';
   try{await needMap(S.map);if(my!==seq)return;if(!view||view.map!==S.map)fit();
-    if(S.zone){zones=await ask('zones',{st:st()});if(my!==seq)return;zones.img=null;$('#busy').hidden=true;busy=0;drawLayers();drawZones();draw();return}
     const roles=roleSet(),s=st();
     const [rk,h]=await Promise.all([ask('rank',{st:s,roles}),ask('heat',{st:s,l:0})]);if(my!==seq)return;ranks=rk;heat={0:h};
     if(S.oi==null||!objs()[S.oi]||objs()[S.oi].t===cfg().team||S.dead.includes(S.oi))S.oi=best()?.oi??null;
@@ -113,7 +112,7 @@ async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join()
     routes.sort((a,b)=>a.risk-b.risk);{const q=routes[0]&&alts.find(q=>q.f===S.fam),k=routes[0]&&ranks.find(q=>q.oi===S.oi);if(q)q.risk=routes[0].risk;if(k&&!S.force)k.risk=routes[0].risk}if(!keep||S.mode>=routes.length)S.mode=0;step=-1;
     if(routes[0])S.hl=mainLayer(routes[S.mode]);
     await heatFor(S.hl);if(my!==seq)return;drawLayers();
-    if(S.live){const q=await ask('zones',{st:s});if(my!==seq)return;zones=q;zones.img=null}
+    if(S.zone||S.live||S.tab==='zonen'){const q=await ask('zones',{st:s});if(my!==seq)return;zones=q;zones.img=null}else zones=null;
     $('#busy').hidden=true;busy=0;drawLeft();drawRight();if(!keep)fitRoute();draw()
   }catch(e){if(my===seq){console.error(e);note('Fehler beim Rechnen: '+String(e.message).split('\n')[0])}}}
 const mainLayer=r=>{const d=[0,0,0];r.legs.forEach(l=>{if(!l.ph&&l.seen.length)d[l.l]+=l.d});return d.some(x=>x)?d.indexOf(Math.max(...d)):r.rel.l};
@@ -122,13 +121,16 @@ function best(){const site=q=>['sam_s','sam_l'].includes(objs()[q.oi].k),ok=rank
 
 /* ---------- Kopfzeile über der Karte ---------- */
 function sel(label,val,opts,fn){return el('label',{},label,el('select',{on:{change:e=>fn(e.target.value)}},opts.map(([v,t])=>el('option',{value:v,selected:String(v)===String(val)},t))))}
-function drawBar(){const reset=()=>{S.oi=null;S.force=null;S.dead=[];S.spots=[];S.spawn=null;zones=null;closeTip()};
-  $('#mapbar').replaceChildren(
-    el('div',{class:'seg'},[['Route planen',0],['Wo kann ich fliegen?',1]].map(([t,z])=>el('button',{type:'button','aria-pressed':String(S.zone===z),on:{click:()=>{if(S.zone===z)return;S.zone=z;closeTip();$('#profile').hidden=!!z;refresh(1).then(()=>{z?fit():fitRoute();draw()});setTimeout(resize)}}},t))),
+let cfgOpen=0;async function needZones(){if(zones||busy||!loaded[S.map])return;const q=await ask('zones',{st:st()});if(!zones){zones=q;zones.img=null;drawRight();draw()}}
+function drawBar(){const reset=()=>{S.oi=null;S.force=null;S.dead=[];S.spots=[];S.spawn=null;zones=null;adv=null;closeTip()},side=sideList()[S.side].n;
+  const tg=(t,on,fn,c)=>el('button',{type:'button',class:'tgl','aria-pressed':String(!!on),on:{click:fn}},el('i',{style:`background:${c}`}),t);
+  $('#mapbar').replaceChildren(tg('Route',S.rt,()=>{S.rt=S.rt?0:1;$('#profile').hidden=!S.rt;drawBar();setTimeout(resize);draw()},'var(--am)'),tg('Zonen',S.zone,()=>{S.zone=S.zone?0:1;save();drawBar();draw();needZones()},'linear-gradient(90deg,#4fbf67 33%,#f2cf3f 33% 66%,#ef5a3c 66%)'),
+    el('button',{type:'button',class:'mchip','aria-expanded':String(!!cfgOpen),'aria-controls':'mission',on:{click:()=>{cfgOpen=cfgOpen?0:1;drawBar()}}},el('b',{},D.maps[S.map].n),el('span',{},`${side}, ${S.foe==='west'?'NATO-SAMs':'Ost-SAMs'}, BR ${eraBR(S.era)}, ${PH[S.phase]}`),el('span',{class:'car','aria-hidden':'true'},'▾')));
+  const m=$('#mission');m.hidden=!cfgOpen;if(cfgOpen)m.replaceChildren(
     sel('Karte',S.map,Object.entries(D.maps).map(([k,m])=>[k,m.n]),v=>{S.map=v;reset();view=null;refresh()}),
     sel('Mein Hauptflugfeld liegt im',S.side,sideList().map((s,i)=>[i,s.n]),v=>{S.side=+v;reset();refresh()}),
     sel('Gegner hat',S.foe,[['west','NATO-SAMs (HAWK, Patriot)'],['ost','Ost-SAMs (S-75, Buk, S-300)']],v=>{S.foe=v;reset();refresh()}),
-    sel('Match-BR',S.era,erasFor(P[S.p].br).map(i=>[i,eraBR(i)]),v=>{S.era=+v;S.oi=null;S.force=null;refresh()}),
+    sel('Match-BR',S.era,erasFor(P[S.p].br).map(i=>[i,eraBR(i)]),v=>{S.era=+v;S.oi=null;S.force=null;adv=null;refresh()}),
     sel('Phase',S.phase,PH.map((t,i)=>[i,t]),v=>{S.phase=+v;refresh(1)}))}
 
 /* ---------- Links: Flugzeug und Beladung ---------- */
@@ -147,9 +149,9 @@ function drawLeft(){const p=P[S.p],o=S.oi!=null?objs()[S.oi]:null,role=S.role&&S
   const blind=[];if(p.rw){const tm=cfg().team;for(const q of objs())if(q.t!==tm&&(q.k==='sam_s'||q.k==='sam_l')&&!p.rw.includes(band(q))){const n=sys(q);if(!blind.includes(n))blind.push(n)}}
   const t=r?r.dist/1000/(p.v0*.85)*60:0,fuel=r?Math.ceil(t*1.35+6):0,fo=[20,30,45,60].find(x=>x>=fuel)||60;
   const kids=[el('div',{class:'hero'},p.hi?el('img',{src:`img/hero/${S.p.toLowerCase()}.webp`,alt:p.f}):null,el('h2',{},p.f),el('dl',{class:'facts'},el('dt',{},'BR (Realistisch)'),el('dd',{},brT(p.br)),el('dt',{},'Tempo im Tiefflug'),el('dd',{},`etwa ${nf(Math.round(p.v0/50)*50)} km/h`),el('dt',{},'Warnung'),el('dd',{},warn,blind.length?el('span',{class:'rd'},`, meldet aber nicht: ${blind.join(', ')}`):null),p.lo?el('dt',{},'Tarnung'):null,p.lo?el('dd',{},'Radar sieht dich deutlich später'):null),el('button',{class:'link',type:'button',style:'margin-top:8px',on:{click:()=>show('tree')}},'Anderes Flugzeug'))];
-  const here=o&&role===roleOf(o.k);
+  const here=o&&role===roleOf(o.k);kids[0].append(el('button',{class:'gbtn',type:'button','aria-pressed':String(own(S.p)),on:{click:()=>{toggleOwn(S.p);drawLeft()}}},own(S.p)?'✓ In deiner Garage':'+ In die Garage'));
   const sec=el('div',{class:'sec'},el('h3',{},here?`Bewaffnung für ${oname(o)}`:'Bewaffnung'),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>{S.role=k;S.roleFor=S.oi;drawLeft()}}},ROLE[k]))));
-  if(alt&&alt.w.length){sec.append(el('ul',{class:'wl'},alt.w.map(([b,n])=>el('li',{},el('b',{},n+'×'),el('span',{},W[b].n),el('i',{},WK[W[b].k])))));
+  if(alt&&alt.w.length){sec.append(wcards(alt));
     if(alt.s.length>1)sec.append(el('div',{class:'pyl','aria-label':'Pylone von links nach rechts'},[...alt.s].sort((a,b)=>b[0]-a[0]).map(([s,b,n,pd])=>el('div',{class:b?(W[b].k.startsWith('aam')?'a':'g'):'t'},el('small',{},s),b?`${n>1?n+'× ':''}${W[b].n}`:pd==='T'?'Zielbehälter':'Behälter'))));
     if(o&&role==='sead'&&alt.w.length&&W[alt.w[0][0]].bd&&W[alt.w[0][0]].bd.length<4)sec.append(el('p',{class:'am',style:'margin-top:8px'},`Genau diese Variante nehmen: Sie passt zum Radar von ${oname(o)}. Andere Varianten schalten es nicht auf.`));
     if(alt.mods.length)sec.append(el('p',{class:'mu',style:'margin-top:8px'},'Freischalten: '+alt.mods.join(', ')))}
@@ -223,29 +225,34 @@ function famWhy(q,o,w){const sp=o.sp?.[S.era]||0,d=km(q.d),site=o.k==='sam_s'||o
     case'bom':return(w.k==='drag'?'Auf Baumhöhe drüber, Bremsschirm.':w.k==='cluster'?'Tief drüber, deckt viel Fläche.':'Du musst dafür auf 500 m hoch.')+(site&&sp?sp<=120?' Die Stellung steht eng, eine Reihe trifft mehrere.':sp<=140?' Ziel auf das Radar, die Werfer stehen etwas abseits.':` Die Werfer stehen rund ${Math.round(sp/10)*10} m vom Radar weg, du triffst nur einen Teil.`:'');
     case'agm':return`Ab ${d}, aber vor dem Schuss aufschalten und Lock halten.`;
     default:return'Bis zum Einschlag führen, unter Beschuss kaum machbar.'}}
-function drawRight(){const box=$('#right'),r=routes[S.mode],O=objs();if(S.oi==null||!r){box.replaceChildren(liveSec()||'',el('div',{class:'sec'},el('p',{},'Für dieses Flugzeug lässt sich kein Ziel erreichen. Wähle ein anderes Startfeld oder eine andere Karte.')));liveBox();return}
+const TABS={auftrag:'Auftrag',plan:'Flugplan',ziele:'Ziele',zonen:'Zonen',live:'Live'};
+function rightTab(t){S.tab=t;drawRight();$('#right').scrollTop=0;if(t==='zonen')needZones()}
+function shell(kids){const warn=live.on&&(live.ask||live.open.length);$('#right').replaceChildren(el('div',{class:'rtabs',role:'tablist'},Object.entries(TABS).map(([k,t])=>el('button',{type:'button',role:'tab','aria-selected':String(S.tab===k),class:k==='live'&&warn?'dot':'',on:{click:()=>rightTab(k)}},t))),...kids.filter(Boolean));liveBox()}
+function drawRight(){if(!S.p||!D.maps[S.map])return;if(S.tab==='live')return shell([liveSec()||el('div',{class:'sec'},el('h3',{},'Live aus dem Spiel'),el('p',{},'Verbinde das laufende Spiel. Flugzeug, Karte und Position stellen sich dann von selbst ein, und du wirst vor gefährlichen Zonen gewarnt.'),el('button',{class:'btn pri',type:'button',style:'margin-top:12px',on:{click:()=>liveOn(1)}},'Live verbinden'))]);
+  if(S.tab==='zonen')return shell(zones?drawZones():[el('div',{class:'sec'},el('p',{class:'mu'},'Zonen werden berechnet …'))]);
+  const r=routes[S.mode],O=objs(),box={replaceChildren:(...k)=>shell(k)};if(S.oi==null||!r){shell([advBox(),el('div',{class:'sec'},el('p',{},busy?'Rechne …':'Für dieses Flugzeug lässt sich kein Ziel erreichen. Wähle ein anderes Startfeld oder eine andere Karte.'))]);return}
   const o=O[S.oi],c=['var(--grn)','#ffd24d','#ff9450','var(--red)'][LV(r.risk)],low=r.legs.filter(l=>!l.ph&&l.l===0).reduce((a,l)=>a+l.d,0)/Math.max(1,r.dIn);
   const names=routes.map((q,i)=>i===0?'Sicherste Route':q.dist===Math.min(...routes.map(x=>x.dist))?'Kürzeste Route':'Ausweichroute');
   const main=r.air>r.sam?'Die größte Gefahr sind hier Jäger, nicht SAMs.':'Die größte Gefahr sind hier die SAMs.';
   const v=LV(r.risk),bestT=ranks.filter(q=>q.oi!==S.oi&&q.risk<r.risk*.6)[0];
-  const kids=[el('div',{class:'sec'},el('h3',{},`Ziel: ${oname(o)}`),el('div',{class:'say',style:`--c:${c}`},el('p',{},lvEl(r.risk),v===3?`. ${why(o)[0].toUpperCase()+why(o).slice(1)}.`:`. ${main}`),v===3&&bestT?el('p',{style:'margin-top:4px'},'Besser: ',el('button',{class:'link',type:'button',on:{click:()=>target(bestT.oi)}},oname(O[bestT.oi]))):null),
+  const kids=[el('div',{class:'sec','data-t':'auftrag'},el('h3',{},`Ziel: ${oname(o)}`),el('div',{class:'say',style:`--c:${c}`},el('p',{},lvEl(r.risk),v===3?`. ${why(o)[0].toUpperCase()+why(o).slice(1)}.`:`. ${main}`),v===3&&bestT?el('p',{style:'margin-top:4px'},'Besser: ',el('button',{class:'link',type:'button',on:{click:()=>target(bestT.oi)}},oname(O[bestT.oi]))):null),
     S.fam==='gun'?el('p',{style:'margin-bottom:8px'},'Als reiner Jäger geht dieses Ziel nur mit der Kanone. Mehr Punkte bringt dir Luftkampf über der eigenen SAM-Linie, dort wo die orangen Pfeile enden.'):null,
     el('p',{},el('b',{},'Flughöhe: '),low>.6?'knapp über den Bäumen, über Wasser unter 20 m':r.rel.l===0&&!r.legs.some(l=>l.l)?'knapp über den Bäumen, über Wasser unter 20 m':r.rel.l===0?`erst ${LAY[Math.max(0,...r.legs.map(l=>l.l))]}, ${low>.15?'vor der Front':'erst kurz vor dem Ziel'} runter auf Baumhöhe (über Wasser unter 20 m)`:LAY[r.rel.l]),
     el('div',{class:'rt',style:'margin-top:12px'},routes.map((q,i)=>el('button',{type:'button','aria-pressed':String(i===S.mode),on:{click:async()=>{S.mode=i;step=-1;S.hl=mainLayer(q);await heatFor(S.hl);drawLayers();drawLeft();drawRight();fitRoute();draw()}}},el('b',{},names[i]),lvEl(q.risk),el('span',{class:'mu'},`${km(q.dIn)} bis zum Ziel, etwa ${Math.max(1,Math.round(q.dIn/1000/(P[S.p].v0*.85)*60))} min`)))))];
-  if(alts.length)kids.push(el('div',{class:'sec'},el('h3',{},'Waffe für dieses Ziel'),el('div',{class:'rt'},alts.slice(0,5).map((q,i)=>{const w=q.f==='gun'?null:strike(lo(famKey(q.f,roleOf(o.k),band(o))));return el('button',{type:'button','aria-pressed':String(q.f===S.fam),on:{click:()=>{S.force=q.f;S.role=null;refresh()}}},el('b',{},w?`${w.n_}× ${w.n}`:'Bordkanone'),lvEl(q.risk),el('span',{class:'mu'},(i===0?'Empfohlen. ':'')+famWhy(q,o,w)))}))));
+  if(alts.length)kids.push(el('div',{class:'sec','data-t':'auftrag'},el('h3',{},'Waffe für dieses Ziel'),el('div',{class:'rt wp'},alts.slice(0,5).map((q,i)=>{const w=q.f==='gun'?null:strike(lo(famKey(q.f,roleOf(o.k),band(o))));return el('button',{type:'button','aria-pressed':String(q.f===S.fam),on:{click:()=>{S.force=q.f;S.role=null;refresh()}}},wpic(w||{k:'gun'}),el('b',{},w?`${w.n_}× ${w.n}`:'Bordkanone'),lvEl(q.risk),el('span',{class:'mu'},(i===0?'Empfohlen. ':'')+famWhy(q,o,w)))}))));
   if(starts.length>1&&r.start>=0){const f=[...starts].sort((a,b)=>(a.risk+a.km*.004)-(b.risk+b.km*.004)),mn=Math.min(...f.map(q=>q.risk));
-    kids.push(el('div',{class:'sec'},el('h3',{},'Von wo starten?'),el('div',{class:'rt'},f.slice(0,5).map((q,i)=>{const sp=O[q.i],mid=sideMid();return el('button',{type:'button','aria-pressed':String(q.i===r.start),on:{click:()=>{S.spawn=q.i;refresh(1)}}},el('b',{},`${oname(sp)} (${comp(sp.x-mid[0],sp.z-mid[1],1)})`),el('span',{class:'mu'},`${q.km} km Anflug`),el('span',{class:'mu'},(i===0?'Empfohlen. ':'')+(q.risk<mn+.05?'Weg so sicher wie von den besten Feldern.':`Weg gefährlicher, Risiko +${nf(q.risk-mn,1)}.`)))}),S.spawn!=null?el('button',{type:'button',on:{click:()=>{S.spawn=null;refresh(1)}}},'Automatisch wählen'):null)))}
-  const sp=r.steps||=stepsOf(r);kids.push(el('div',{class:'sec'},el('h3',{},'So fliegst du'),el('ol',{class:'fp'},sp.map((s,i)=>el('li',{class:(s.hit?'hit ':'')+(i===step?'on':''),on:{mouseenter:()=>{step=i;draw()},mouseleave:()=>{step=-1;draw()}}},el('b',{class:'h'},s.h),s.k?el('p',{class:'am'},s.k):null,s.t.map(t=>el('p',{class:s.hit?'':'mu'},t)))))));
+    kids.push(el('div',{class:'sec','data-t':'auftrag'},el('h3',{},'Von wo starten?'),el('div',{class:'rt'},f.slice(0,5).map((q,i)=>{const sp=O[q.i],mid=sideMid();return el('button',{type:'button','aria-pressed':String(q.i===r.start),on:{click:()=>{S.spawn=q.i;refresh(1)}}},el('b',{},`${oname(sp)} (${comp(sp.x-mid[0],sp.z-mid[1],1)})`),el('span',{class:'mu'},`${q.km} km Anflug`),el('span',{class:'mu'},(i===0?'Empfohlen. ':'')+(q.risk<mn+.05?'Weg so sicher wie von den besten Feldern.':`Weg gefährlicher, Risiko +${nf(q.risk-mn,1)}.`)))}),S.spawn!=null?el('button',{type:'button',on:{click:()=>{S.spawn=null;refresh(1)}}},'Automatisch wählen'):null)))}
+  const sp=r.steps||=stepsOf(r);kids.push(el('div',{class:'sec','data-t':'plan'},el('h3',{},'So fliegst du'),el('ol',{class:'fp'},sp.map((s,i)=>el('li',{class:(s.hit?'hit ':'')+(i===step?'on':''),on:{mouseenter:()=>{step=i;draw()},mouseleave:()=>{step=-1;draw()}}},el('b',{class:'h'},s.h),s.k?el('p',{class:'am'},s.k):null,s.t.map(t=>el('p',{class:s.hit?'':'mu'},t)))))));
   const k=foeKinds(),tips=[];if(k.sarh+k.arh)tips.push('Radar-SAM (HAWK, Patriot, S-300, Buk, SAMP/T): runter auf Baumhöhe, über Wasser unter 20 m. Düppel, 90° zur Rakete drehen.');if(k.saclos)tips.push('Funkgelenkt (Osa, Roland, Pantsir, Crotale, S-75): Düppel helfen nicht. Ganz tief bleiben, hart kurven oder hinter einen Hügel.');if(k.ir)tips.push('Infrarot (Strela, Stinger): Nachbrenner aus, Flares, wegdrehen.');tips.push('Jäger hinter dir: nicht steigen. Über die eigene SAM-Linie zurückziehen, die schießt auf Verfolger.');
   tips.unshift(P[S.p].mm?'Manövermodus: im SAM-Gebiet aus lassen. Einschalten nur, wenn genau eine Rakete kommt, sie dicht dran ist und danach niemand mehr schießt. Sofort wieder aus und Tempo holen.':'Nur so hart ziehen wie nötig. Wer der ersten Rakete mit vollem Zug ausweicht, hat für die nächste kein Tempo mehr. Dieses Flugzeug hat keinen Manövermodus.');
-  kids.push(el('div',{class:'sec'},el('h3',{},'Wenn eine Rakete kommt'),el('ul',{class:'x'},tips.map(t=>el('li',{},t)))));
+  kids.push(el('div',{class:'sec','data-t':'plan'},el('h3',{},'Wenn eine Rakete kommt'),el('ul',{class:'x'},tips.map(t=>el('li',{},t)))));
   const row=q=>el('li',{},el('button',{type:'button','aria-pressed':String(q.oi===S.oi),on:{click:()=>target(q.oi)}},el('span',{},oname(O[q.oi])),lvEl(q.risk),el('span',{class:'mu'},`${nf(q.pts)} Punkte, ${why(O[q.oi])}`)));
   const good=ranks.filter(q=>LV(q.risk)<3).slice(0,7),bad=ranks.filter(q=>['sam_s','sam_l','airfield','main','ewr'].includes(O[q.oi].k)&&LV(q.risk)===3).sort((a,b)=>b.risk-a.risk).slice(0,5);
-  kids.push(el('div',{class:'sec'},el('h3',{},'Lohnende Ziele'),good.length?el('ul',{class:'tl'},good.map(row)):el('p',{},'Mit diesem Flugzeug gibt es hier gerade kein sicheres Ziel. Flieg Luftkampf über der eigenen Linie oder warte, bis SAMs gefallen sind.')));
-  if(bad.length)kids.push(el('div',{class:'sec'},el('h3',{},'Finger weg'),el('ul',{class:'tl'},bad.map(row))));
-  kids.push(el('div',{class:'sec'},el('h3',{},'Gegnerische Jäger'),el('p',{class:'mu'},'Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase. Trag ein, wo es dich erwischt, dann weichen die Routen dort aus.'),el('div',{class:'seg',style:'margin-top:10px'},el('button',{type:'button','aria-pressed':String(pinMode),on:{click:()=>{setPin(!pinMode);if(pinMode)tab('map')}}},'Abschuss eintragen'),(kills[killKey()]||[]).length?el('button',{type:'button',on:{click:()=>{delete kills[killKey()];refresh(1)}}},`${kills[killKey()].length} löschen`):null)));
-  box.replaceChildren(...[liveSec(),...kids].filter(Boolean));liveBox()}
-function target(oi){if(S.zone){S.zone=0;$('#profile').hidden=false;setTimeout(resize)}S.oi=oi;S.force=null;S.role=null;closeTip();refresh();$('#right').scrollTop=0}
+  kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},'Lohnende Ziele'),good.length?el('ul',{class:'tl'},good.map(row)):el('p',{},'Mit diesem Flugzeug gibt es hier gerade kein sicheres Ziel. Flieg Luftkampf über der eigenen Linie oder warte, bis SAMs gefallen sind.')));
+  if(bad.length)kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},'Finger weg'),el('ul',{class:'tl'},bad.map(row))));
+  kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},'Gegnerische Jäger'),el('p',{class:'mu'},'Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase. Trag ein, wo es dich erwischt, dann weichen die Routen dort aus.'),el('div',{class:'seg',style:'margin-top:10px'},el('button',{type:'button','aria-pressed':String(pinMode),on:{click:()=>{setPin(!pinMode);if(pinMode)tab('map')}}},'Abschuss eintragen'),(kills[killKey()]||[]).length?el('button',{type:'button',on:{click:()=>{delete kills[killKey()];refresh(1)}}},`${kills[killKey()].length} löschen`):null)));
+  shell([S.tab==='auftrag'?advBox():null,...kids.filter(k=>k&&k.dataset.t===S.tab),S.tab==='auftrag'?el('div',{class:'sec go'},el('button',{class:'btn pri',type:'button',on:{click:()=>rightTab('plan')}},'Flugplan ansehen')):null])}
+function target(oi){if(!S.rt){S.rt=1;$('#profile').hidden=false;setTimeout(resize)}S.tab='auftrag';S.oi=oi;S.force=null;S.role=null;closeTip();refresh();$('#right').scrollTop=0}
 function setPin(b){pinMode=b;$('#map').classList.toggle('pin',b);if(b)note('Tippe auf die Stelle, wo du abgeschossen wurdest');else if(!busy)$('#busy').hidden=true;if(routes.length)drawRight()}
 
 /* ---------- Karte ---------- */
@@ -264,7 +271,7 @@ function heatImg(){if(heat.img)return heat.img;const h=heat[S.hl]||heat[0];if(!h
 let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();paintProfile()})}
 function txt(t,x,y,c='#fff',f=600,sz=13,al='center'){cx.font=`${f} ${sz}px BSC,sans-serif`;cx.textAlign=al;cx.textBaseline='middle';cx.lineWidth=3.5;cx.lineJoin='round';cx.strokeStyle='#0c1216dd';cx.strokeText(t,x,y);cx.fillStyle=c;cx.fillText(t,x,y)}
 function arrow(x,y,a,s,c){cx.save();cx.translate(x,y);cx.rotate(a);cx.beginPath();cx.moveTo(s,0);cx.lineTo(-s*.7,s*.72);cx.lineTo(-s*.7,-s*.72);cx.closePath();cx.fillStyle=c;cx.fill();cx.restore()}
-function visible(o){const L=S.layers;if(o.me)return true;if(!S.zone&&S.oi!=null&&o===objs()[S.oi])return true;if(['sam_s','sam_l','airfield','main','ewr'].includes(o.k))return true;if(o.k==='ship')return true;if(o.k==='cover'||o.k==='spaa')return L.near&&view.s>.0055;return !!L.obj}
+function visible(o){const L=S.layers;if(o.me)return true;if(S.rt&&S.oi!=null&&o===objs()[S.oi])return true;if(['sam_s','sam_l','airfield','main','ewr'].includes(o.k))return true;if(o.k==='ship')return true;if(o.k==='cover'||o.k==='spaa')return L.near&&view.s>.0055;return !!L.obj}
 function mark(o,i,t){const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)return;const foe=o.t!==t,dead=S.dead.includes(i),c=dead?'#7d8a93':foe?'#f0564a':'#59b2f2',z=Math.max(.8,Math.min(1.35,view.s/.007)),r=8*z;cx.lineWidth=1.6;cx.strokeStyle='#0c1216';cx.fillStyle=c;cx.globalAlpha=dead?.6:foe?1:.85;cx.beginPath();
   if(o.k==='airfield'||o.k==='main'){const q=o.rw?.[0],a=q?Math.atan2(-(q[3]-q[1]),q[2]-q[0]):0;cx.save();cx.translate(x,y);cx.rotate(a);const w=(o.k==='main'?15:12)*z,h=3.6*z;cx.rect(-w,-h,2*w,2*h);cx.fill();cx.stroke();cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(-w+3,0);cx.lineTo(w-3,0);cx.strokeStyle='#fff';cx.lineWidth=1.3;cx.stroke();cx.restore();cx.setLineDash([])}
   else if(o.k==='sam_s'||o.k==='sam_l'){const q=o.k==='sam_l'?r*1.35:r*1.1;cx.moveTo(x,y-q);cx.lineTo(x+q,y+q*.8);cx.lineTo(x-q,y+q*.8);cx.closePath();cx.fill();cx.stroke()}
@@ -274,17 +281,17 @@ function mark(o,i,t){const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)r
   else{cx.rect(x-r*.62,y-r*.62,r*1.24,r*1.24);cx.fill();cx.stroke()}
   if(dead){cx.beginPath();cx.moveTo(x-r,y-r);cx.lineTo(x+r,y+r);cx.moveTo(x+r,y-r);cx.lineTo(x-r,y+r);cx.lineWidth=2.4;cx.strokeStyle='#e6ecef';cx.stroke()}
   cx.globalAlpha=1;const lab=o.me||(o.k==='sam_s'||o.k==='sam_l')&&foe?view.s>.0042:view.s>.012&&o.k!=='cover'&&o.k!=='spaa';
-  if(lab&&(i!==S.oi||S.zone))txt(oname(o),x,y+r*1.9+3,foe?'#ffd3ce':'#cfe8fb',500,13)}
+  if(lab&&(i!==S.oi||!S.rt))txt(oname(o),x,y+r*1.9+3,foe?'#ffd3ce':'#cfe8fb',500,13)}
 function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=objs(),r=routes[S.mode];cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,CW,CH);
   const x0=X(-m.half),y0=Z(m.half),w=2*m.half*view.s;cx.imageSmoothingQuality='high';if(imgs[S.map]){cx.drawImage(imgs[S.map],x0,y0,w,w);cx.fillStyle='#0c12163d';cx.fillRect(x0,y0,w,w)}
-  if(S.zone){if(zones)cx.drawImage(zoneImg(),x0,y0,w,w)}else{const h=heatImg();if(h&&(S.layers.sam||S.layers.air))cx.drawImage(h,x0,y0,w,w)}
+  if(S.zone&&zones){cx.globalAlpha=S.rt?.86:1;cx.drawImage(zoneImg(),x0,y0,w,w);cx.globalAlpha=1}else{const h=heatImg();if(h&&(S.layers.sam||S.layers.air))cx.drawImage(h,x0,y0,w,w)}
   const A=m.area;cx.setLineDash([9,7]);cx.strokeStyle='#ffffff66';cx.lineWidth=1.2;cx.strokeRect(X(A[0]),Z(A[3]),(A[2]-A[0])*view.s,(A[3]-A[1])*view.s);cx.setLineDash([]);
-  if(!S.zone&&S.layers.air&&heat[0]){const seen=[];for(const L of heat[0].lines){const ax=X(L.a[0]),ay=Z(L.a[1]),bx=X(L.b[0]),by=Z(L.b[1]),a=Math.atan2(by-ay,bx-ax);if(L.w<.5)continue;cx.beginPath();cx.moveTo(ax+(bx-ax)*.12,ay+(by-ay)*.12);cx.lineTo(bx,by);cx.strokeStyle='#ff9d3aa6';cx.lineWidth=1+2*L.w;cx.stroke();arrow(bx,by,a,6+4*L.w,'#ff9d3a')}}
+  if(S.layers.air&&heat[0]&&(!S.zone||S.rt)){const seen=[];for(const L of heat[0].lines){const ax=X(L.a[0]),ay=Z(L.a[1]),bx=X(L.b[0]),by=Z(L.b[1]),a=Math.atan2(by-ay,bx-ax);if(L.w<.5)continue;cx.beginPath();cx.moveTo(ax+(bx-ax)*.12,ay+(by-ay)*.12);cx.lineTo(bx,by);cx.strokeStyle='#ff9d3aa6';cx.lineWidth=1+2*L.w;cx.stroke();arrow(bx,by,a,6+4*L.w,'#ff9d3a')}}
   if(S.layers.rings)O.forEach((o,i)=>{if(o.t===c.team||S.dead.includes(i)||o.k==='cover'||o.k==='spaa'||o.k==='ship')return;const g=weaponsOf(o)[0];if(!g)return;cx.beginPath();cx.arc(X(o.x),Z(o.z),g.r*view.s,0,7);cx.strokeStyle='#f0564a77';cx.lineWidth=1.2;cx.stroke()});
   O.forEach((o,i)=>{if(visible(o))mark(o,i,c.team)});
   paintLive();
   if(openTip&&openTip.x!=null){const x=X(openTip.x),y=Z(openTip.z);cx.beginPath();cx.arc(x,y,7,0,7);cx.lineWidth=5;cx.strokeStyle='#0c1216';cx.stroke();cx.lineWidth=2.4;cx.strokeStyle='#fff';cx.stroke()}
-  if(r&&!S.zone){const o=O[r.oi],line=(pts,back)=>{const seg=(col,wd,dash)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];cx.beginPath();cx.moveTo(X(a.x),Z(a.z));cx.lineTo(X(b.x),Z(b.z));cx.setLineDash(dash?(b.l===0&&a.l===0?[]:b.l===2?[3,7]:[11,7]):[]);cx.strokeStyle=col;cx.lineWidth=wd;cx.lineCap='round';cx.stroke()}};seg('#0c1216',back?5.5:8,0);seg(back?'#e6ecef':'#ffb52e',back?2.2:4,1);cx.setLineDash([]);
+  if(r&&S.rt&&O[r.oi]){const o=O[r.oi],line=(pts,back)=>{const seg=(col,wd,dash)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];cx.beginPath();cx.moveTo(X(a.x),Z(a.z));cx.lineTo(X(b.x),Z(b.z));cx.setLineDash(dash?(b.l===0&&a.l===0?[]:b.l===2?[3,7]:[11,7]):[]);cx.strokeStyle=col;cx.lineWidth=wd;cx.lineCap='round';cx.stroke()}};seg('#0c1216',back?5.5:8,0);seg(back?'#e6ecef':'#ffb52e',back?2.2:4,1);cx.setLineDash([]);
       for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=X(b.x)-X(a.x),dy=Z(b.z)-Z(a.z);if(Math.hypot(dx,dy)>34)arrow(X(a.x)+dx*.55,Z(a.z)+dy*.55,Math.atan2(dy,dx),back?6:8.5,back?'#e6ecef':'#ffb52e')}};
     line(r.out,1);line(r.inn,0);
     cx.beginPath();cx.moveTo(X(r.rel.x),Z(r.rel.z));cx.lineTo(X(o.x),Z(o.z));cx.setLineDash([5,5]);cx.strokeStyle='#ff6d61';cx.lineWidth=2.4;cx.stroke();cx.setLineDash([]);
@@ -305,7 +312,7 @@ function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o)
   if(open){const row=el('div',{class:'row'});if(!mine&&(roleOf(o.k)!=='sea'||PREF.sea.some(f=>lo(f+'_sea'))))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>target(i)}},'Route hierhin'));
     if(o.live);else if(o.me)row.append(el('button',{class:'btn',type:'button',on:{click:()=>delSpot(i)}},'Löschen'));
     else if(!mine&&!['airfield','main'].includes(o.k))row.append(el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},S.dead.includes(i)?'Steht wieder':'Ist zerstört'));
-    if(mine&&['airfield','main'].includes(o.k))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{S.spawn=S.spawn===i?null:i;closeTip();refresh()}}},S.spawn===i?'Startfeld automatisch wählen':'Hier starte ich'));
+    if(mine&&['airfield','main'].includes(o.k))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{const on=S.spawn!==i;S.spawn=on?i:null;closeTip();if(on)advise(i);else{adv=null;refresh()}}}},S.spawn===i?'Startfeld automatisch wählen':'Ich starte hier'));
     if(row.children.length)k.push(row)}return k}
 function placeTip(i,open){const t=$('#tip'),o=objs()[i];t.replaceChildren(...tipHtml(i,open));t.hidden=false;t.classList.toggle('open',!!open);const x=X(o.x),y=Z(o.z),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(6,Math.min(CW-w-6,x+18))+'px';t.style.top=Math.max(6,Math.min(CH-h-6,y-h/2))+'px'}
 function kill(i){const d=S.dead.includes(i);liveKill(i,!d);S.dead=d?S.dead.filter(x=>x!==i):[...S.dead,i];closeTip();refresh(1)}
@@ -333,7 +340,7 @@ function drawZones(){const O=objs(),z=zones,pct=v=>v>0&&v<.01?'unter 1 %':Math.r
   const kids=[el('div',{class:'sec'},el('h3',{},'Wo kann ich fliegen?'),el('p',{class:'mu',style:'margin-bottom:10px'},'Gilt für den Tiefflug. Klick auf die Karte für Höhe und Grund.'),el('ul',{class:'zl'},ZN.map((n,i)=>el('li',{},el('i',{style:`background:${ZC[i]}`}),el('div',{},el('b',{},n),el('span',{class:'mu'},` ${pct(z.cnt[i])}`),el('p',{class:'mu'},leg[i][0]))))))];
   const op=z.open.filter(q=>!O[q.oi].me);if(op.length)kids.push(el('div',{class:'sec'},el('h3',{},'Diese Stellungen sperren am meisten'),el('p',{class:'mu',style:'margin-bottom:8px'},'Hak ab, was zerstört ist. Die Zonen rechnen sofort neu.'),el('ul',{class:'tl kl'},op.map(q=>{const o=O[q.oi],perm=o.k==='airfield'||o.k==='main';return el('li',{},el('span',{},el('b',{},oname(o)),el('span',{class:'mu'},` öffnet ${nf(q.km2)} km²`)),perm?el('span',{class:'mu'},'kommt wieder'):el('button',{class:'btn',type:'button',on:{click:()=>kill(q.oi)}},'Zerstört'))}))));
   if(S.dead.length&&!S.live)kids.push(el('div',{class:'sec'},el('h3',{},'Zerstört'),el('ul',{class:'tl kl'},S.dead.map(i=>el('li',{},el('span',{},oname(O[i])),el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},'Steht wieder'))))));
-  $('#right').replaceChildren(...[liveSec(),...kids].filter(Boolean));liveBox()}
+  return kids}
 function zoneImg(){if(zones.img)return zones.img;const n=zones.n,f=4,c=el('canvas',{width:n*f,height:n*f}),x=c.getContext('2d'),d=x.createImageData(n*f,n*f),RGB=ZC.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),A=[.42,.46,.56,.74,.84];
   for(let j=0;j<n*f;j++)for(let i=0;i<n*f;i++){const k=zones.cls[(n-1-(j/f|0))*n+(i/f|0)];if(k===9)continue;const q=(j*n*f+i)*4,p=RGB[k];d.data[q]=p[0];d.data[q+1]=p[1];d.data[q+2]=p[2];d.data[q+3]=255*(k===4&&((i+j)>>2)%3===0?.45:A[k])}
   x.putImageData(d,0,0);return zones.img=c}
@@ -375,7 +382,7 @@ pc.addEventListener('pointermove',e=>{const r=routes[S.mode];if(!r)return;const 
 (async()=>{try{
   [D,M]=await Promise.all(['data/maps.json','data/planes.json'].map(async u=>{const r=await fetch(u+VER);if(!r.ok)throw new Error(u+' fehlt');return r.json()}));W=M.weapons;P=M.planes;
   if(!D.maps[S.map])S.map='archipelago';await ask('init',{data:D});
-  $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin.`;
+  $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin. <span class="lg"><a href="impressum.html">Impressum</a> <a href="datenschutz.html">Datenschutz</a></span>`;
   const wantLive=location.hash==='#live';let hs=location.hash.slice(1);if(wantLive){try{hs=JSON.parse(localStorage.getItem('nefp')||'{}').hash||''}catch(e){hs=''}}
   const h=decodeURIComponent(hs).split('/');drawLayers();
   if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;if(FAM[h[7]])S.force=h[7];M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');refresh();if(wantLive)liveOn(1)}
