@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=7';
+const VER='?v=8';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -110,7 +110,7 @@ async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join()
     const [rk,h]=await Promise.all([ask('rank',{st:s,roles}),ask('heat',{st:s,l:0})]);if(my!==seq)return;ranks=rk;heat={0:h};
     if(S.oi==null||!objs()[S.oi]||objs()[S.oi].t===cfg().team||S.dead.includes(S.oi))S.oi=best()?.oi??null;
     const pl=S.oi==null?{routes:[],alts:[]}:await ask('plan',{st:s,oi:S.oi,roles,force:S.force});if(my!==seq)return;routes=pl.routes;alts=pl.alts;starts=pl.starts||[];S.fam=pl.f||null;
-    routes.sort((a,b)=>a.risk-b.risk);if(!keep||S.mode>=routes.length)S.mode=0;step=-1;
+    routes.sort((a,b)=>a.risk-b.risk);{const q=routes[0]&&alts.find(q=>q.f===S.fam),k=routes[0]&&ranks.find(q=>q.oi===S.oi);if(q)q.risk=routes[0].risk;if(k&&!S.force)k.risk=routes[0].risk}if(!keep||S.mode>=routes.length)S.mode=0;step=-1;
     if(routes[0])S.hl=mainLayer(routes[S.mode]);
     await heatFor(S.hl);if(my!==seq)return;drawLayers();
     $('#busy').hidden=true;busy=0;drawLeft();drawRight();if(!keep)fitRoute();draw()
