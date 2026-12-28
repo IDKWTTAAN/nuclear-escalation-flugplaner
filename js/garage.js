@@ -2,7 +2,7 @@
 /* Garage, Startvorschlag und Rang. Alles liegt nur im Browser */
 let GA=[],SC={pts:0,ids:[],m:[]};
 try{const g=JSON.parse(localStorage.getItem('nefp-garage')||'[]');if(Array.isArray(g))GA=g;const s=JSON.parse(localStorage.getItem('nefp-score')||'null');if(s&&Array.isArray(s.m))SC=s}catch(e){}
-const gsave=()=>{try{localStorage.setItem('nefp-garage',JSON.stringify(GA));localStorage.setItem('nefp-score',JSON.stringify(SC))}catch(e){}};
+const gsave=()=>{try{localStorage.setItem('nefp-garage',JSON.stringify(GA));localStorage.setItem('nefp-score',JSON.stringify(SC))}catch(e){}dispatchEvent(new Event('nefp:save'))};
 const own=u=>GA.includes(u);
 function updateGarageCount(){
   const badge=$('#garageCount');
@@ -71,7 +71,7 @@ function scoreMsg(q){const me=live.me;if(!me||!live.names)return;const id=q.id+'
   let cat=null,died=0,hitv=[...live.names.verbs].find(v=>m.includes(' '+v+' '));const sd=[...(live.names.air||[])].find(v=>m.includes(' '+v+' '));
   if(hitv||sd){const v=hitv||sd,i=m.indexOf(' '+v+' '),by=m.slice(0,i),what=m.slice(i+v.length+2).trim();if(nameIn(by,me)){if(hitv)cat=catOf(parse(m),what);else if(/\)$/.test(what))cat='air'}else if(nameIn(what,me))died=1}else return;
   if(!cat&&!died)return;SC.ids.push(id);if(SC.ids.length>1500)SC.ids.splice(0,500);
-  let M=SC.m[SC.m.length-1];if(!M||q.time<M.lt-30||Date.now()-M.at>50*60e3){M={at:Date.now(),map:S.map,p:S.p,pts:0,k:{},d:0,lt:0};SC.m.push(M);if(SC.m.length>200)SC.m.shift()}
+  let M=SC.m[SC.m.length-1];if(!M||q.time<M.lt-30||Date.now()-M.at>50*60e3){M={id:crypto.randomUUID?.(),at:Date.now(),map:S.map,p:S.p,pts:0,k:{},d:0,lt:0};SC.m.push(M);if(SC.m.length>200)SC.m.shift()}
   M.lt=q.time;M.at=Date.now();M.p=S.p||M.p;M.map=S.map;if(died)M.d++;if(cat){const a=rankOf(SC.pts);M.k[cat]=(M.k[cat]||0)+1;M.pts+=CAT[cat][1];SC.pts+=CAT[cat][1];if(rankOf(SC.pts)>a)live.up=RANKS[rankOf(SC.pts)][1]}gsave();if(S.view==='rank')drawRank()}
 function drawRank(){const i=rankOf(SC.pts),n=RANKS[i+1],a=RANKS[i][0],f=n?(SC.pts-a)/(n[0]-a):1,K={},PL={};let d=0;SC.m.forEach(m=>{d+=m.d;PL[m.p]=(PL[m.p]||0)+m.pts;for(const c in m.k)K[c]=(K[c]||0)+m.k[c]});
   const row=(l,v,s)=>el('li',{},el('span',{},l),el('b',{},v),s?el('span',{class:'mu'},s):null);
@@ -81,4 +81,4 @@ function drawRank(){const i=rankOf(SC.pts),n=RANKS[i+1],a=RANKS[i][0],f=n?(SC.pt
       el('section',{},el('h3',{},'Beste Flugzeuge'),el('ul',{class:'stat'},Object.entries(PL).filter(([u])=>P[u]).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([u,v])=>row(P[u].n,nf(v))))),
       el('section',{},el('h3',{},'Beste Gefechte'),el('ul',{class:'stat'},[...SC.m].sort((a,b)=>b.pts-a.pts).slice(0,8).map(m=>row(`${D.maps[m.map]?.n||''}, ${new Date(m.at).toLocaleDateString('de-DE')}`,nf(m.pts),P[m.p]?.n))))):null,
     el('h3',{style:'margin-top:26px'},'Alle Ränge'),el('ol',{class:'ladder'},RANKS.map((r,j)=>el('li',{'aria-current':j===i?'step':null,class:j<=i?'got':''},el('b',{},r[1]),el('span',{class:'mu'},nf(r[0]))))),
-    SC.m.length?el('button',{class:'link',type:'button',style:'margin-top:20px',on:{click:()=>{if(confirm('Alle Punkte und Gefechte auf diesem Gerät löschen?')){SC={pts:0,ids:[],m:[]};gsave();drawRank()}}}},'Punkte zurücksetzen'):null))}
+    SC.m.length?el('button',{class:'link',type:'button',style:'margin-top:20px',on:{click:()=>{if(confirm('Alle Punkte und Gefechte auf diesem Gerät löschen?')){SC={pts:0,ids:[],m:[]};dispatchEvent(new Event('nefp:reset'));gsave();drawRank()}}}},'Punkte zurücksetzen'):null));dispatchEvent(new Event('nefp:rank'))}
