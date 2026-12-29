@@ -150,7 +150,7 @@ ul.x{margin:0;padding-left:19px}ul.x li{margin-bottom:6px}
 .kl li>.btn{width:auto!important;flex:none}.lv-h{margin:8px 0;padding-left:20px;display:grid;gap:9px}.lv-h a.btn{display:inline-block;text-decoration:none;margin-top:4px;cursor:grab}
 
 #livebtn{margin-left:auto;height:36px;padding:0 14px;border:1px solid var(--ln);border-radius:7px;background:var(--p2);font-weight:500;white-space:nowrap}#livebtn[aria-pressed=true]{border-color:var(--am)}#livebtn[data-s=ok]{border-color:#4cc26a;color:#7fe097}
-#livebtn+.search{margin-left:0}#livenote{padding:12px 16px;border-bottom:1px solid var(--ln)}#livenote p{margin:0 0 4px}
+#livebtn~.search{margin-left:0}#lang{height:36px;padding:0 11px;border:1px solid var(--ln);border-radius:7px;background:none;font-weight:600;color:var(--mu,#b9c8d3)}#livenote{padding:12px 16px;border-bottom:1px solid var(--ln)}#livenote p{margin:0 0 4px}
 .search input,select{border-radius:7px}
 #hud{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;max-width:72%;padding:10px 22px;border-radius:var(--r);background:#0e151bf2;border:2px solid #4cc26a;text-align:center;pointer-events:none}#hud b{font:600 21px BC}#hud[data-l="1"]{border-color:#f1cc3c}#hud[data-l="2"]{border-color:#f0564a}#hud[data-l="3"]{background:#8c0f1ef2;border-color:#ff5a4c}
 .cks{display:grid;gap:10px;margin:14px 0}.ck{display:flex;gap:9px;align-items:center}.ck.nm{flex-direction:column;align-items:stretch;gap:5px}.ck input[type=text]{height:38px;background:var(--bg);border:1px solid var(--ln);border-radius:7px;padding:0 11px}.ck input[type=range]{flex:1;accent-color:var(--am)}
@@ -286,3 +286,4 @@ body.lp #top{height:54px;padding:0 16px;flex-wrap:nowrap}
 
 #right>*{transition:opacity .15s}#right.calc>*{opacity:.45;transition-delay:.12s}
 button,select,summary{touch-action:manipulation}button:active{transform:translateY(1px)}
+.warnm{margin:10px 0 14px}.warnm .seg{margin:7px 0}.warnm .mu{font-size:14px}.gl li{display:flex;gap:10px}.gl b{min-width:92px}
