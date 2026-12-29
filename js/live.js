@@ -258,7 +258,7 @@ const GLOS=[['Dirt',_t('gelbe Zone, Radar sieht dich fast','yellow zone, radar a
 function testOut(){alertOut('enter_red',{who:'sam',clock:2,km:12,turn:1,hd:90},3)}
 function setMode(m){live.mode=m;lsave();sndInit();if(m==='voice'||m==='codes')voxLoad().then(()=>{vox.end=0;testOut()});else{vox.end=0;try{speechSynthesis.cancel()}catch(e){}testOut()}liveSig='';liveBox()}
 /* waehrend die Maus gedrueckt ist, nichts neu aufbauen, sonst geht der Klick verloren */
-let held=0;addEventListener('pointerdown',()=>{held=Date.now()},true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{setTimeout(()=>held=0)},true);
+let held=0;addEventListener('pointerdown',()=>{held=Date.now()},true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{setTimeout(()=>held=0)},true);addEventListener('click',()=>{held=0},true);
 function liveBox(){const b=$('#live');if(!b||held&&Date.now()-held<5e3)return;const O=objs(),K=ok(),fo=live.o.filter(q=>q.foe&&q.type==='aircraft'),me=live.pos,now=Date.now();
   const tg=ranks.filter(q=>O[q.oi]?.live).slice(0,5),D_=Object.entries(live.dead).filter(([i])=>O[i]).sort((a,b)=>b[1].at-a[1].at);
   const sig=JSON.stringify([live.esc?.lv,Math.round((escNow()?.p||0)/50),K,live.map,live.err,live.perm,live.wait,fo.length,tg.map(q=>[q.oi,q.risk]),S.oi,S.here,!!me,busy,live.mode,!!live.ask,live.follow,live.me,SC.pts,live.cand,live.g&&[live.g.f,live.g.ny,live.g.tas,live.agl],D_.map(([i,q])=>[i,q.back&&Math.ceil((q.back-now)/6e4)]),live.open.map(q=>[q.name,q.n,q.cand])]);
