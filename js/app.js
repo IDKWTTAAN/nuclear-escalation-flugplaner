@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=22';
+const VER='?v=23';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString(_t('de-DE',"en-GB"),{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -239,7 +239,7 @@ function famWhy(q,o,w){const sp=o.sp?.[S.era]||0,d=km(q.d),site=o.k==='sam_s'||o
 const TABS={auftrag:_t('Auftrag',"Briefing"),plan:_t('Flugplan',"Steps"),ziele:_t('Ziele',"Targets"),zonen:_t('Zonen',"Zones"),live:'Live'};
 function rightTab(t){S.tab=t;drawRight();$('#right').scrollTop=0;if(t==='zonen')needZones()}
 function shell(kids){const warn=live.on&&(live.ask||live.open.length);$('#right').replaceChildren(el('div',{class:'rtabs',role:'tablist'},Object.entries(TABS).map(([k,t])=>el('button',{type:'button',role:'tab','aria-selected':String(S.tab===k),class:k==='live'&&warn?'dot':'',on:{click:()=>rightTab(k)}},t))),...kids.filter(Boolean));liveBox()}
-function drawRight(){if(!S.p||!D.maps[S.map])return;if(S.tab==='live')return shell([liveSec()||el('div',{class:'sec'},el('h3',{},_t('Live aus dem Spiel',"Live from the game")),el('p',{},_t('Verbinde das laufende Spiel. Flugzeug, Karte und Position stellen sich dann von selbst ein, und du wirst vor gefährlichen Zonen gewarnt.',"Connect the running game. Aircraft, map and position then set themselves, and you get warnings about dangerous zones.")),el('button',{class:'btn pri',type:'button',style:'margin-top:12px',on:{click:()=>liveOn(1)}},_t('Live verbinden',"Connect live")))]);
+function drawRight(){if(S.tab==='live'&&held&&Date.now()-held<5e3){setTimeout(drawRight,150);return}if(!S.p||!D.maps[S.map])return;if(S.tab==='live')return shell([liveSec()||el('div',{class:'sec'},el('h3',{},_t('Live aus dem Spiel',"Live from the game")),el('p',{},_t('Verbinde das laufende Spiel. Flugzeug, Karte und Position stellen sich dann von selbst ein, und du wirst vor gefährlichen Zonen gewarnt.',"Connect the running game. Aircraft, map and position then set themselves, and you get warnings about dangerous zones.")),el('button',{class:'btn pri',type:'button',style:'margin-top:12px',on:{click:()=>liveOn(1)}},_t('Live verbinden',"Connect live")))]);
   if(S.tab==='zonen')return shell(zones?drawZones():[el('div',{class:'sec'},el('p',{class:'mu'},_t('Zonen werden berechnet …',"Calculating zones …")))]);
   const r=routes[S.mode],O=objs(),box={replaceChildren:(...k)=>shell(k)};if(S.oi==null||!r){shell([advBox(),el('div',{class:'sec'},el('p',{},busy?_t('Rechne …',"Calculating …"):_t('Für dieses Flugzeug lässt sich kein Ziel erreichen. Wähle ein anderes Startfeld oder eine andere Karte.',"No target is reachable for this aircraft. Choose another start field or map.")))]);return}
   const o=O[S.oi],c=['var(--grn)','#ffd24d','#ff9450','var(--red)'][LV(r.risk)],low=r.legs.filter(l=>!l.ph&&l.l===0).reduce((a,l)=>a+l.d,0)/Math.max(1,r.dIn);
