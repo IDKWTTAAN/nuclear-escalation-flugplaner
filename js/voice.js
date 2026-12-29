@@ -34,5 +34,6 @@ function speak(ids,prio=1,key0='ahead_red'){const a=snd.ac;if(!a||!ids.length)re
 function alertOut(key,x={},prio=1){const m=live.mode;if(m==='off')return;snd.vol=live.vol;if(m==='tones')return play([key,x.turn?(x.turn>0?'turn_right':'turn_left'):null].filter(q=>q&&TONES[q]),prio);
   /* kurzer Ton vorweg, damit man hinhoert */
   if(prio>=3&&TONES[key]&&snd.ac&&snd.ac.currentTime>=vox.end){play(['ahead_yellow'],1)}
-  speak(phrase(m,key,x),prio,TONES[key]?key:'ahead_red')}
+  const ids=phrase(m,key,x);if(!ids.length&&TONES[key])return play([key],prio);
+  speak(ids,prio,TONES[key]?key:'ahead_red')}
 if(typeof module!=='undefined')module.exports={VO,phrase};

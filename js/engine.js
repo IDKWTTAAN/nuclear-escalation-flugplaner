@@ -297,6 +297,18 @@ class Engine{
     alts.sort((a,b)=>b.s-a.s);const pick=alts.find(a=>a.f===force)||alts[0];if(!pick)return{routes:[],alts:[]};
     const L=pick.c,routes=this.variants(st,oi,L),starts=this.starts(st,oi,L);for(const a of alts)delete a.c;return{routes,alts,starts,f:pick.f};
   }
+  /* Teamplanung: fuer jeden Mitspieler alle brauchbaren Waffen gegen dieses Ziel mit Risiko, Weg und Abfangquote.
+     bait: Punkt am Rand der Reichweite, an dem einer das Radar beschaeftigt, abseits des Angriffswegs */
+  team(st,oi,list){
+    const m=[];let far=null;for(const q of list){const s={...st,P:q.P,from:q.from||null,spawn:q.from?null:q.spawn??null},o=this.obs(s)[oi],role=Engine.roleFor(o.k),L=[];
+      for(const c of this.cands(s,o,q.roles)){const r=this.route(s,oi,c,'safe');if(!r)continue;const i=this.shoot(s,o,c),inn=r.legs.filter(a=>a.ph===0).reduce((a,b)=>a+b.d,0);L.push({f:c.f,k:c.k,n:c.n||1,m:c.w?.m||0,risk:r.risk,d:r.rel.d,l:r.rel.l,way:Math.round(inn),p:i.p,hit:i.hit,fit:this.fit(s,o,role,c),start:r.start});if(r.rel.l===0||!far)far=r.inn[Math.max(0,r.inn.length-2)]}
+      m.push({id:q.id,o:L})}
+    const s0={...st,P:list[0].P,from:null},F=this.field(s0),o=this.obs(s0)[oi],g=this.guard(s0,o);let bait=null;
+    /* Das Ziel selbst, sonst die staerkste Stellung, die es deckt */
+    const T=F.T.filter(t=>t.k!=='gun'&&t.r>=6000&&(t.oi===oi||Math.hypot(t.pts[0][0]-o.x,t.pts[0][1]-o.z)<t.r)).sort((a,b)=>(b.oi===oi)-(a.oi===oi)||b.r-a.r)[0];
+    if(T){const c=T.pts[0],own=this.spawns({...s0,spawn:null},F).map(([q])=>q).sort((a,b)=>Math.hypot(a.x-c[0],a.z-c[1])-Math.hypot(b.x-c[0],b.z-c[1]))[0],A=F.m.def.area,R=Math.min(T.r*.88,38000),b0=Math.atan2(own.x-c[0],own.z-c[1]),ai=far?Math.atan2(far.x-c[0],far.z-c[1]):b0;let bs=1e9;
+      for(let a=-100;a<=100;a+=10){const w=b0+a*Math.PI/180,x=c[0]+Math.sin(w)*R,z=c[1]+Math.cos(w)*R;if(x<A[0]||x>A[2]||z<A[1]||z>A[3])continue;const sep=Math.abs(Math.atan2(Math.sin(w-ai),Math.cos(w-ai)))*180/Math.PI,u=this.cellOf(F.m,x,z),v=F.sam[1][u]*9+(sep<45?(45-sep)/25:0)+Math.abs(a)/220;if(v<bs){bs=v;bait=[Math.round(x),Math.round(z),Math.round(Math.max(1500,this.alt(F.m,1,u))),T.oi]}}}
+    return{g:+g.g.toFixed(2),by:g.by.slice(0,4),bait,m}}
   variants(st,oi,L){
     const A=this.route(st,oi,L,'safe');if(!A)return[];
     const mid=[];[A.inn].forEach(q=>{for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],n=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.z-a.z)/(2*this.maps[st.map].def.half*.035)));for(let k=0;k<n;k++){const x=a.x+(b.x-a.x)*(k+.5)/n,z=a.z+(b.z-a.z)*(k+.5)/n;const o=this.obs(st)[oi],s=A.inn[0],R=2*this.maps[st.map].def.half*.06;if(Math.hypot(x-o.x,z-o.z)>R&&Math.hypot(x-s.x,z-s.z)>R)mid.push([Math.round(x),Math.round(z)])}}});
@@ -354,6 +366,7 @@ else{const E=new Engine();onmessage=e=>{const q=e.data;let r;try{
   if(q.op==='map'){E.setMap(q.id,E.data.maps[q.id],q.rgba);r=1}
   if(q.op==='rank')r=E.rank(q.st,q.roles);
   if(q.op==='plan')r=E.plan(q.st,q.oi,q.roles,q.force);
+  if(q.op==='team')r=E.team(q.st,q.oi,q.list);
   if(q.op==='zones')r=E.zones(q.st);
   if(q.op==='probe')r=E.probe(q.st,q.x,q.z);
   if(q.op==='look')r=E.look(q.st,q.p);

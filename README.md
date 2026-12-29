@@ -102,3 +102,12 @@ Die Aufnahmen in `sounds/` stammen von elevenlabs.io (Multilingual v2, Stimme Ja
 ## Lernen aus Abschüssen
 
 `js/learn.js`: Verschwindet das eigene Flugzeug im Flug, sucht die Seite im Kampfprotokoll den Schützen. SAM oder Jäger: Stelle wird je Karte und Seite gemerkt (`nefp-learn` im Browser). Steht nichts im Protokoll, fragt sie nach. Die Stelle zählt danach wie eine Stellung mit gut 5 km Wirkung, in jeder Spielphase, stärker mit jedem weiteren Abschuss, nach sechs Wochen halb, und nicht, solange die schuldige Stellung zerstört ist. War die Stellung fälschlich als zerstört markiert, wird das korrigiert. Dazu merkt sie sich Flugabwehr, die in zwei Gefechten am selben Fleck stand.
+
+## Zusammen spielen
+
+Der Reiter Team gibt jedem im Team einen eigenen Auftrag mit Uhrzeit. Er braucht den Server und läuft deshalb nur auf der Vercel-Adresse, nicht auf GitHub Pages.
+
+- **Team bilden:** Code oder Link weitergeben (`?team=CODE`), bis 32 Spieler. Mit eingeschalteter Suche findet die Seite Mitspieler selbst: gleiche Karte, gleiche Seite und mindestens vier gleiche Spielernamen im Kampfprotokoll, verglichen als Hashes.
+- **Rollen:** Sättigen, Angreifen, Radar ausschalten, Ködern, Decken. `js/engine.js` (`team`) rechnet für jeden Mitspieler alle Waffen gegen das Ziel durch, `js/plan.js` wählt die beste Kombination. Annahme: Eine Flugabwehr schafft je Welle nur eine begrenzte Zahl Waffen, was darüber hinausgeht, kommt durch. Das sind Schätzungen.
+- **Commander:** Sein Browser rechnet für alle. Er wählt das Ziel, kann Rollen festlegen, Gruppen auf Ziele ansetzen und die Führung abgeben. Ab fünf Spielern entstehen Gruppen mit eigenen Zielen. Ist er 30 Sekunden weg, übernimmt der nächste.
+- **Zeiten:** Der Zeitpunkt richtet sich nach dem Langsamsten. Kurz vorher wird nichts mehr umgestellt. Es piept 10 Sekunden vorher und beim Auslösen.
