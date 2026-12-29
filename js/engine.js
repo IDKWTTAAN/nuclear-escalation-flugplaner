@@ -30,7 +30,7 @@ class Engine{
   }
   see(p,x,z,alt){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),k=Math.min(p.n-1,Math.floor(d/STEP));let a=Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*AZ)%AZ;return alt>=p.t[a*p.n+k]}
   /* Alle Stellungen der Karte plus vom Spieler eingetragene Punkte */
-  obs(st){if(!st.mv)return this.obs0(st);const k=JSON.stringify(st.mv);if(this.mvk===k&&this.mvs===st)return this.mvv;const O=this.obs0(st).slice();for(const i in st.mv)if(O[i])O[i]={...O[i],x:st.mv[i][0],z:st.mv[i][1]};this.mvk=k;this.mvs=st;return this.mvv=O}
+  obs(st){if(!st.mv)return this.obs0(st);const k=JSON.stringify(st.mv);if(this.mvk===k&&this.mvs===st)return this.mvv;const O=this.obs0(st).slice();for(const i in st.mv)if(O[i])O[i]={...O[i],x:st.mv[i][0],z:st.mv[i][1],t:st.mv[i][2]||O[i].t};this.mvk=k;this.mvs=st;return this.mvv=O}
   obs0(st){return st.spots&&st.spots.length?this.data.maps[st.map].v[st.variant].concat(st.spots):this.data.maps[st.map].v[st.variant]}
   threats(st){ // gegnerische Luftabwehr als Liste einzelner Waffen
     const D=this.data,mp=D.maps[st.map],out=[];
@@ -96,7 +96,7 @@ class Engine{
     if(best)best.forEach((M,y)=>M.forEach((b,c)=>cb(c,layers[y],b[0],b[1],b[2])));
   }
   field(st){
-    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.dead,st.P,st.avoid]);
+    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.dead,st.P,st.avoid,st.mv]);
     if(this.fk===key)return this.fv;
     const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st);
     const sam=[0,1,2].map(()=>new Float32Array(N*N)),tot=[0,1,2].map(()=>new Float32Array(N*N));

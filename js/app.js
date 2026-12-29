@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=15';
+const VER='?v=16';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -101,7 +101,7 @@ const GUN={f:'gun',k:'rocket',w:{m:0},n:20,gun:1};
 /* Alle Waffen, die der Rechner je Zielart vergleichen darf */
 function roleSet(){const R={};for(const role of['sead','cas','depot','field','sea']){const q=R[role]=[];for(const f of PREF[role])for(const b of f==='arm'?[8,6,5]:[null]){const w=strike(lo(famKey(f,role,b)));if(w)q.push({f,k:w.k,w:{r:w.r,l:w.l,m:w.m,v:P[S.p].v0,...(SMALL.test(w.n)?{s:1}:{})},n:w.n_,...(b?{b}:{})})}if(!q.length&&role!=='field')q.push(GUN)}return R}
 const roleOf=k=>k==='ship'?'sea':k==='convoy'||k==='column'?'cas':k==='sam_s'||k==='sam_l'||k==='ewr'?'sead':k==='airfield'||k==='main'?'field':['strong','cover','spaa','mlrs','tbm','coast'].includes(k)?'cas':'depot';
-const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
+const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.live&&live.map===S.map&&S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
 const LV=r=>r<.3?0:r<.8?1:r<1.7?2:3,LVT=['Gut machbar','Riskant','Sehr riskant','Lass es'];
 
 let lastCfg='',zones=null;
@@ -152,7 +152,7 @@ function drawLeft(){const p=P[S.p],o=S.oi!=null?objs()[S.oi]:null,role=S.role&&S
   const t=r?r.dist/1000/(p.v0*.85)*60:0,fuel=r?Math.ceil(t*1.35+6):0,fo=[20,30,45,60].find(x=>x>=fuel)||60;
   const kids=[el('div',{class:'hero'},p.hi?el('img',{src:`img/hero/${S.p.toLowerCase()}.webp`,alt:p.f}):null,el('h2',{},p.f),el('dl',{class:'facts'},el('dt',{},'BR (Realistisch)'),el('dd',{},brT(p.br)),el('dt',{},'Tempo im Tiefflug'),el('dd',{},`etwa ${nf(Math.round(p.v0/50)*50)} km/h`),el('dt',{},'Warnung'),el('dd',{},warn,blind.length?el('span',{class:'rd'},`, meldet aber nicht: ${blind.join(', ')}`):null),p.lo?el('dt',{},'Tarnung'):null,p.lo?el('dd',{},'Radar sieht dich deutlich später'):null),el('button',{class:'link',type:'button',style:'margin-top:8px',on:{click:()=>show('tree')}},'Anderes Flugzeug'))];
   const here=o&&role===roleOf(o.k);kids[0].append(garageButton(S.p,'gbtn'));
-  const sec=el('div',{class:'sec'},el('h3',{},here?`Bewaffnung für ${oname(o)}`:'Bewaffnung'),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>{S.role=k;S.roleFor=S.oi;drawLeft()}}},ROLE[k]))));
+  const sec=el('div',{class:'sec'},el('h3',{},here?`Bewaffnung für ${oname(o)}`:'Bewaffnung'),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>pickRole(k)}},ROLE[k]))));
   if(alt&&alt.w.length){sec.append(wcards(alt));
     if(alt.s.length>1)sec.append(el('div',{class:'pyl','aria-label':'Pylone von links nach rechts'},[...alt.s].sort((a,b)=>b[0]-a[0]).map(([s,b,n,pd])=>el('div',{class:b?(W[b].k.startsWith('aam')?'a':'g'):'t'},el('small',{},s),b?`${n>1?n+'× ':''}${W[b].n}`:pd==='T'?'Zielbehälter':'Behälter'))));
     if(o&&role==='sead'&&alt.w.length&&W[alt.w[0][0]].bd&&W[alt.w[0][0]].bd.length<4)sec.append(el('p',{class:'am',style:'margin-top:8px'},`Genau diese Variante nehmen: Sie passt zum Radar von ${oname(o)}. Andere Varianten schalten es nicht auf.`));
@@ -261,6 +261,12 @@ function drawRight(){if(!S.p||!D.maps[S.map])return;if(S.tab==='live')return she
   if(bad.length)kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},'Finger weg'),el('ul',{class:'tl'},bad.map(row))));
   kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},'Gegnerische Jäger'),el('p',{class:'mu'},'Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase. Trag ein, wo es dich erwischt, dann weichen die Routen dort aus.'),el('div',{class:'seg',style:'margin-top:10px'},el('button',{type:'button','aria-pressed':String(pinMode),on:{click:()=>{setPin(!pinMode);if(pinMode)tab('map')}}},'Abschuss eintragen'),(kills[killKey()]||[]).length?el('button',{type:'button',on:{click:()=>{delete kills[killKey()];refresh(1)}}},`${kills[killKey()].length} löschen`):null)));
   shell([S.tab==='auftrag'?advBox():null,...kids.filter(k=>k&&k.dataset.t===S.tab),S.tab==='auftrag'?el('div',{class:'sec go'},el('button',{class:'btn pri',type:'button',on:{click:()=>rightTab('plan')}},'Flugplan ansehen')):null])}
+/* Zielart links gewaehlt: bestes Ziel dieser Art nehmen, Route und Waffe folgen. Luftkampf hat kein Bodenziel und zeigt nur die Beladung */
+function pickRole(k){const O=objs(),o=S.oi!=null?O[S.oi]:null;if(k==='air'){S.role=k;S.roleFor=S.oi;return drawLeft()}if(o&&roleOf(o.k)===k){S.role=null;return drawLeft()}
+  const L=ranks.filter(q=>O[q.oi]&&roleOf(O[q.oi].k)===k&&!S.dead.includes(q.oi)),q=L.find(q=>q.risk<1)||L.find(q=>q.risk<1.7)||[...L].sort((a,b)=>a.risk-b.risk)[0];
+  if(q)return target(q.oi);
+  if(k==='sea'){const m=sideMid(),s=O.map((o,i)=>[o,i]).filter(([o,i])=>o.k==='ship'&&o.t!==cfg().team&&!S.dead.includes(i)).map(([o,i])=>[Math.hypot(o.x-m[0],o.z-m[1])*({frigate:1,destroyer:1.4}[o.c]||2.5),i]).sort((a,b)=>a[0]-b[0])[0];if(s)return target(s[1])}
+  S.role=k;S.roleFor=S.oi;drawLeft();note(k==='sea'&&!O.some(o=>o.k==='ship')?'Auf dieser Karte fahren keine Schiffe.':'Dafür ist gerade kein Ziel erreichbar. Du siehst nur die Bewaffnung.')}
 function target(oi){if(!S.rt){S.rt=1;$('#profile').hidden=false;setTimeout(resize)}S.tab='auftrag';S.oi=oi;S.force=null;S.role=null;closeTip();refresh();$('#right').scrollTop=0}
 function setPin(b){pinMode=b;$('#map').classList.toggle('pin',b);if(b)note('Tippe auf die Stelle, wo du abgeschossen wurdest');else if(!busy)$('#busy').hidden=true;if(routes.length)drawRight()}
 
