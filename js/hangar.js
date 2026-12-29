@@ -1,6 +1,7 @@
 /* 3D-Halle der Garage. Wird erst geladen, wenn die Garage geoeffnet wird */
 import * as T from './vendor/three.min.js';
-import {build} from './models.js?v=14';
+import {build} from './models.js?v=15';
+import {detail,detailOf,drop,isNear} from './detail.js?v=15';
 const AI=15.5,WALL=31,HIGH=17,still=matchMedia('(prefers-reduced-motion: reduce)');
 export function hangar(cv,{planes,dims,nation,onPick}){
   const phone=Math.min(innerWidth,innerHeight)<700,r=new T.WebGLRenderer({canvas:cv,antialias:!phone||devicePixelRatio<2,powerPreference:'high-performance'});
@@ -8,10 +9,10 @@ export function hangar(cv,{planes,dims,nation,onPick}){
   const sc=new T.Scene();sc.background=new T.Color('#0b1116');sc.fog=new T.Fog('#0d151b',55,150);const cam=new T.PerspectiveCamera(38,1,.2,400);
   /* Lichtquellen, die sich im Lack spiegeln */
   {const e=new T.Scene();e.background=new T.Color('#141c22');const add=(c,k,w,h,d,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)}));m.position.set(x,y,z);e.add(m)};
-    for(const x of[-9,0,9])add('#eaf3ff',9,1.4,.2,40,x,12,0);add('#ffb46a',3.2,26,9,.3,0,5,-24);add('#4c6273',1,60,.2,60,0,-3,0);const pm=new T.PMREMGenerator(r);sc.environment=pm.fromScene(e,.03).texture;sc.environmentIntensity=.62;pm.dispose()}
+    for(const x of[-9,0,9])add('#eaf3ff',9,1.4,.2,40,x,12,0);add('#ffc796',1.5,26,9,.3,0,5,-24);add('#4c6273',1,60,.2,60,0,-3,0);const pm=new T.PMREMGenerator(r);sc.environment=pm.fromScene(e,.03).texture;sc.environmentIntensity=.62;pm.dispose()}
   sc.add(new T.HemisphereLight('#bcd2e2','#3b3a37',.75));
   const sun=new T.DirectionalLight('#fff4e4',2.3);sun.castShadow=true;sun.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:60});sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;sun.shadow.radius=5;sc.add(sun,sun.target);
-  const warm=new T.DirectionalLight('#ff9d55',.5);warm.position.set(0,5,-30);sc.add(warm);
+  const warm=new T.DirectionalLight('#ffb684',.28);warm.position.set(0,5,-30);sc.add(warm);
   const cnv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
   const hall=new T.Group();sc.add(hall);let reach=0;
   const floorT=cnv(512,512,(g,w,h)=>{g.fillStyle='#4b5257';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){g.fillStyle=`rgba(${Math.random()>.5?'255,255,255':'0,0,0'},${Math.random()*.035})`;const q=1+Math.random()*5;g.fillRect(Math.random()*w,Math.random()*h,q,q)}for(let i=0;i<4;i++){const x=Math.random()*w,y=Math.random()*h,q=30+Math.random()*70,m=g.createRadialGradient(x,y,0,x,y,q);m.addColorStop(0,'rgba(18,20,22,.09)');m.addColorStop(1,'rgba(18,20,22,0)');g.fillStyle=m;g.fillRect(0,0,w,h)}g.strokeStyle='rgba(16,20,23,.55)';g.lineWidth=2;g.strokeRect(0,0,w,h)});
@@ -40,8 +41,13 @@ export function hangar(cv,{planes,dims,nation,onPick}){
     const z=[0,0];list.forEach((u,i)=>{const side=i%2,q=size(u),need=q.m*.84+3.4;const at=z[side]-need/2;z[side]-=need;let s=slots.get(u);if(!s){s={g:new T.Group(),u};slots.set(u,s);sc.add(s.g);todo.push(u)}
       s.x=(side?-1:1)*AI;s.z=at;s.m=q.m;s.g.position.set(s.x,0,s.z);s.tag?.position.set(s.x>0?9.4:-9.4,.02,s.z+s.m*.36);s.g.rotation.y=side?.62:-.62});
     room(Math.ceil(Math.max(24,-Math.min(...z,0))/11)*11);if(pick&&list.includes(pick))select(pick,!slots.size||!sel);else if(!list.includes(sel))sel=null,list.length?select(list[0],1):over();wake()}
-  function make(){const near=todo.sort((a,b)=>(slots.get(a)?Math.abs(slots.get(a).z-goal.z):1e9)-(slots.get(b)?Math.abs(slots.get(b).z-goal.z):1e9)).shift(),s=slots.get(near);if(!s)return;const m=build(near,planes[near],dims[near]||[15,10],nation(near),flag(nation(near)));if(!m)return;const q=size(near);m.scale.setScalar(q.k);m.traverse(o=>o.userData.u=near);s.g.add(m);
+  function make(){const near=todo.sort((a,b)=>(slots.get(a)?Math.abs(slots.get(a).z-goal.z):1e9)-(slots.get(b)?Math.abs(slots.get(b).z-goal.z):1e9)).shift(),s=slots.get(near);if(!s)return;const m=build(near,planes[near],dims[near]||[15,10],nation(near),flag(nation(near)));if(!m)return;const q=size(near);m.scale.setScalar(q.k);s.low=m;s.k=q.k;s.g.add(m);
     const t=new T.Mesh(new T.PlaneGeometry(6.4,1.2),new T.MeshBasicMaterial({map:plate(planes[near].n,brText(planes[near].br)),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));t.rotation.set(-Math.PI/2,0,-s.g.rotation.y*.0);t.position.set(s.x>0?9.4:-9.4,.02,s.z+s.m*.36);sc.add(t);s.tag=t}
+  /* Detailmodelle: die naechsten zuerst, auf dem Handy nur wenige gleichzeitig */
+  const MAXD=phone?5:14;let loading=0;
+  function lod(){if(loading>1||todo.length)return;const by=[...slots.values()].filter(s=>s.low&&detailOf(s.u)).sort((a,b)=>(b.u===sel)-(a.u===sel)||Math.abs(a.z-goal.z)-Math.abs(b.z-goal.z)),want=by.slice(0,MAXD);
+    for(const s of by.slice(MAXD))if(s.hi){s.g.remove(s.hi);drop(s.hi);s.hi=null;s.low.visible=true}
+    const s=want.find(s=>!s.hi&&!s.busy&&!s.bad);if(!s)return;s.busy=true;loading++;detail(s.u,planes[s.u],dims[s.u]||[15,10],nation(s.u)).then(m=>{if(!m||slots.get(s.u)!==s)return;m.scale.setScalar(s.k);s.hi=m;s.g.add(m);s.low.visible=false}).catch(()=>{s.bad=true}).finally(()=>{s.busy=false;loading--;wake()})}
   const brText=b=>(1+Math.floor(b/3)+[0,.3,.7][b%3]).toFixed(1);
   /* Kamera: Blickpunkt und Kugelkoordinaten, weich nachgezogen */
   const goal={x:0,y:2,z:0,a:.5,e:.2,d:24},now={...goal};let raf=0,last=0,drag=null,moved=0;
@@ -53,10 +59,10 @@ export function hangar(cv,{planes,dims,nation,onPick}){
       /* Platz fuer die Karten lassen: Motiv aus der Mitte schieben */
       cam.setViewOffset(w,h,w>980?Math.min(170,w*.12):0,w<=980?h*.13:h*.05,w,h);cam.updateProjectionMatrix()}return true}
   function tick(t){raf=0;if(!resize())return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;const k=1-Math.exp(-dt*5.5);let run=0;for(const q in goal){const d=goal[q]-now[q];if(Math.abs(d)>.0015){now[q]+=d*k;run=1}else now[q]=goal[q]}
-    if(todo.length){make();run=1}
+    if(todo.length){make();run=1}lod();
     const ce=Math.cos(now.e);let x=now.x+Math.sin(now.a)*ce*now.d,y=now.y+Math.sin(now.e)*now.d,z=now.z+Math.cos(now.a)*ce*now.d;x=Math.max(-WALL+1.4,Math.min(WALL-1.4,x));y=Math.max(.7,Math.min(HIGH-4.4,y));z=Math.min(24,z);cam.position.set(x,y,z);cam.lookAt(now.x,now.y,now.z);
     const lz=mode==='hall'?z-24:now.z,lx=mode==='hall'?0:now.x*.6;sun.position.set(lx+7,24,lz+9);sun.target.position.set(lx,0,lz);
-    for(const s of slots.values()){const v=Math.abs(s.z-z)<120&&(s.u===sel||Math.hypot(s.x-x,s.z-z)>s.m*.62);s.g.visible=v;if(s.tag)s.tag.visible=v}
+    for(const s of slots.values()){const v=Math.abs(s.z-z)<120&&(s.u===sel||Math.hypot(s.x-x,s.z-z)>s.m*.62);s.g.visible=v;if(s.tag){s.tag.visible=v;s.tag.rotation.z=mode==='hall'?0:now.a}}
     r.render(sc,cam);if(run||drag)wake()}
   /* Bedienung */
   const pt=new Map();let pinch=0;const P2=e=>({x:e.clientX,y:e.clientY});
@@ -69,4 +75,4 @@ export function hangar(cv,{planes,dims,nation,onPick}){
   const ray=new T.Raycaster(),v2=new T.Vector2();function hit(e){const b=cv.getBoundingClientRect();v2.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);ray.setFromCamera(v2,cam);let best=null,bd=1e9;const p=new T.Vector3();for(const s of slots.values()){if(!s.g.visible)continue;p.set(s.x,1.6,s.z);const d=ray.ray.distanceToPoint(p),l=p.distanceTo(cam.position);if(d<s.m*.3&&l<bd){bd=l;best=s.u}}return best}
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();dispatchEvent(new Event('nefp:no3d'))});
   new ResizeObserver(wake).observe(cv);
-  return{set,select,over,wake,step(d){if(!order.length)return;const i=order.indexOf(sel);select(order[(i<0?0:i+d+order.length)%order.length])},get mode(){return mode},get busy(){return todo.length>0||!!raf}}}
+  return{set,select,over,wake,near:isNear,step(d){if(!order.length)return;const i=order.indexOf(sel);select(order[(i<0?0:i+d+order.length)%order.length])},get mode(){return mode},get busy(){return todo.length>0||loading>0||!!raf}}}

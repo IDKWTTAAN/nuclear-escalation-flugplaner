@@ -78,4 +78,4 @@ Zeile 0 der Rasterdateien `data/h_*.webp` ist **Norden**. `setMap` in `js/engine
 
 ## 3D-Garage
 
-`js/hangar.js` (Halle, Kamera) und `js/models.js` (Flugzeuge) laden erst, wenn die Garage offen ist. `data/shapes.json` baut `tools/build_shapes.py`. Three.js liegt als kleiner Auszug in `js/vendor`. Beim Erhöhen von `?v=` auch die Zeile `import … models.js?v=` in `js/hangar.js` anpassen.
+`js/hangar.js` (Halle, Kamera) und `js/models.js` (Flugzeuge) laden erst, wenn die Garage offen ist. Detaillierte Modelle liegen in `models/` (FlightGear, GPL, Nachweise in `lizenzen.html`) und werden von `js/detail.js` einzeln geladen; Baureihen ohne Datei nutzen `js/models.js`. Neu bauen: Pakete nach `aircraft/` klonen, dann `tools/models/conv.py` und `tools/models/glb.mjs`. Nur Pakete mit GPL oder freierer Lizenz nehmen (nicht CC BY-NC). `data/shapes.json` baut `tools/build_shapes.py`. Three.js liegt als kleiner Auszug in `js/vendor`. Beim Erhöhen von `?v=` auch die Importzeilen in `js/hangar.js` und `js/detail.js` anpassen.
