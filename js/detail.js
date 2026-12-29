@@ -1,12 +1,12 @@
 /* Detaillierte Flugzeugmodelle aus models/ (FlightGear, GPL). Werden einzeln und erst bei Bedarf geladen.
    Baureihen ohne eigene Datei bleiben beim Modell aus models.js. */
 import * as T from './vendor/three.min.js';
-import {typeOf,paintOf,camo} from './models.js?v=17';
-const V='?v=17',D={f16:'f16',f15:'f15',f14:'f14',f18:'f18',f18e:'f18',f4:'f4',f5:'f20',f20:'f20',f104:'f104',f106:'f106',f102:'f106',f117:'f117',f35:'f35',f86:'f86',fj4:'f86',f8:'f8',a4:'a4',a4m:'a4k',a6:'a6',a10:'a10',harrier:'harrier',av8b:'av8b',b52:'b52',
-  mig17:'mig15',mig21:'mig21',mig23:'mig23',mig27:'mig23',mig29:'mig29',su25:'su25',su25t:'su25',su27:'su27',su33:'su37',yak130:'yak130',m346:'yak130',mirage3:'mirage3',kfir:'mirage3',j7e:'mig21',mirageF1:'mirageF1',mirage2000:'mirage2000',etendard:'etendard',mystere:'mystere',rafale:'rafale',
+import {typeOf,paintOf,camo} from './models.js?v=18';
+const V='?v=18',D={f16:'f16',f15:'f15',f14:'f14',f18:'f18',f18e:'f18',f4:'f4',f5:'f20',f20:'f20',f104:'f104',f106:'f106',f102:'f106',f117:'f117',f35:'f35',f86:'f86',fj4:'f86',f8:'f8',a4:'a4',a4m:'a4k',a6:'a6',a10:'a10',harrier:'harrier',av8b:'av8b',b52:'b52',
+  mig17:'mig15',mig21:'mig21',mig23:'mig23',mig27:'mig23',mig29:'mig29',su25:'su25',su25t:'su25',su27:'su27',su33:'su37',yak130:'yak130',m346:'yak130',mirage3:'mirage3',kfir:'mirage3',iar93:'jaguar',j35:'f35',j7e:'mig21',mirageF1:'mirageF1',mirage2000:'mirage2000',etendard:'etendard',mystere:'mystere',rafale:'rafale',
   ef2000:'ef2000',tornado:'tornado',jaguar:'jaguar',t2:'jaguar',alphajet:'alphajet',hawk:'hawk',g91:'g91',viggen:'viggen',draken:'draken',gripen:'gripen',hunter:'hunter',lightning:'lightning',buccaneer:'buccaneer',vixen:'vixen',venom:'venom'};
 /* Baumuster, die nur aehnlich sind: das zeigt die Garage an */
-const NEAR=/^(kfir|j_7e|f_102|f-5|nf_5|fj_4|mig-17|mig_27|mig_23bn|m_346|t2|f1$|md_460|fa_18[ef]|su_25(t|sm)|su_30|j_16|f_106)/;
+const NEAR=/^(kfir|iar_93|j_22|j_35|j_7e|f_102|f-5|nf_5|fj_4|mig-17|mig_27|mig_23bn|m_346|t2|f1$|md_460|fa_18[ef]|su_25(t|sm)|su_30|j_16|f_106)/;
 export function detailOf(u){const s=u.toLowerCase(),k=typeOf(u);if(!k)return null;if(/^f_15(e|ex|i)/.test(s))return'f15e';if(/^tornado_(f3|adv)/.test(s))return'tornadof3';if(/^saab_aj/.test(s))return'ajviggen';if(/^su_(35|30)/.test(s))return s.startsWith('su_35')?'su27':'su37';return D[k]||null}
 export const isNear=u=>NEAR.test(u.toLowerCase())&&!!detailOf(u);
 /* Lackierung je Nation: [Datei, Name der zu ersetzenden Textur] */
