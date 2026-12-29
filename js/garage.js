@@ -53,11 +53,39 @@ function advBox(){if(!adv)return null;const O=objs(),sp=O[adv.spawn];if(!sp)retu
   return el('div',{class:'sec adv',id:'adv'},el('button',{class:'x',type:'button','aria-label':'Vorschlag schließen',on:{click:()=>{adv=null;advN++;drawRight()}}},'×'),...k)}
 function drawAdv(){const a=$('#adv');if(a){const n=advBox();n?a.replaceWith(n):a.remove()}else if(S.tab==='auftrag')drawRight()}
 
-function drawGarage(){const L=GA.filter(u=>P[u]).sort((a,b)=>P[b].br-P[a].br),fits=u=>P[u].lo_&&D.maps[S.map]&&erasFor(P[u].br).includes(S.era);
-  $('#garage').replaceChildren(el('div',{class:'page'},el('h2',{},'Deine Garage'),el('p',{class:'mu'},'Wähle auf der Karte ein eigenes Startfeld, um deine Flugzeuge zu vergleichen. Bei aktiver Live-Verbindung werden geflogene Maschinen automatisch gespeichert.'),
-    el('div',{class:'gadd'},el('input',{id:'gq',type:'search',placeholder:'Flugzeug hinzufügen, z. B. F-16C',autocomplete:'off','aria-label':'Flugzeug hinzufügen',on:{input:gsearch}}),el('div',{id:'ghits'})),
-    L.length?el('div',{class:'gcards'},L.map(u=>{const p=P[u],s=SC.m.filter(m=>m.p===u).reduce((a,m)=>a+m.pts,0);return el('article',{class:'gcard'},el('img',{src:img(u),alt:''}),el('div',{},el('b',{},p.n),el('span',{class:'mu'},`BR ${brT(p.br)}${s?`, ${nf(s)} Punkte geholt`:''}`)),el('div',{class:'row'},p.br>=23&&p.lo_?el('button',{class:'btn pri',type:'button',on:{click:()=>pick(u)}},'Einsatz planen'):el('span',{class:'mu'},'erst ab BR 8.7'),el('button',{class:'btn',type:'button',on:{click:()=>toggleOwn(u,false)}},'Entfernen')))})):el('p',{class:'empty'},'Noch leer. Such oben ein Flugzeug oder tippe im Forschungsbaum auf das Plus.')))}
-function gsearch(){const q=norm($('#gq').value),h=$('#ghits');if(!q){h.replaceChildren();return}h.replaceChildren(...Object.entries(P).filter(([u,p])=>p.br>=23&&!own(u)&&(norm(p.n).includes(q)||norm(p.f).includes(q)||norm(u).includes(q))).sort((a,b)=>a[1].n.length-b[1].n.length).slice(0,8).map(([u,p])=>el('button',{type:'button',on:{click:()=>{toggleOwn(u,true);$('#gq').focus()}}},el('img',{src:img(u),alt:''}),el('span',{},p.n),el('i',{},brT(p.br)))));if(!h.childElementCount)h.append(el('p',{class:'mu',role:'status'},'Keine weiteren passenden Flugzeuge ab BR 8.7.'))}
+/* ---------- Garage: 3D-Halle oder Liste ---------- */
+const HG={api:null,want:null,sel:null,no3d:false,list:false};try{HG.list=localStorage.getItem('nefp-glist')==='1'}catch(e){}
+addEventListener('nefp:no3d',()=>{HG.no3d=true;HG.api=null;if(S.view==='garage')drawGarage()});
+const natOf=u=>(HG.nat||=Object.fromEntries(M.nations.flatMap(n=>n.cols.flat().flatMap(i=>i.u.map(q=>[q,n.id])))))[u];
+const gsorted=()=>GA.filter(u=>P[u]).sort((a,b)=>P[b].br-P[a].br);
+const gpts=u=>SC.m.filter(m=>m.p===u).reduce((a,m)=>a+m.pts,0);
+const gadder=()=>el('div',{class:'gadd'},el('input',{id:'gq',type:'search',placeholder:'Flugzeug hinzufügen, z. B. F-16C',autocomplete:'off','aria-label':'Flugzeug hinzufügen',on:{input:gsearch}}),el('div',{id:'ghits'}));
+const gswitch=()=>HG.no3d?null:el('div',{class:'seg gsw',role:'group','aria-label':'Ansicht'},[['Halle',false],['Liste',true]].map(([t,v])=>el('button',{type:'button','aria-pressed':String(HG.list===v),on:{click:()=>{HG.list=v;try{localStorage.setItem('nefp-glist',v?'1':'0')}catch(e){}drawGarage()}}},t)));
+function drawGarage(){const L=gsorted(),G=$('#garage');G.classList.toggle('is3d',!HG.list&&!HG.no3d);if(HG.list||HG.no3d)return drawGList(L,G);drawHall(L,G)}
+function drawGList(L,G){
+  G.replaceChildren(el('div',{class:'page'},el('div',{class:'ghead'},el('h2',{},'Deine Garage'),gswitch()),HG.no3d?el('p',{class:'mu'},'Die 3D-Halle läuft in diesem Browser nicht, darum siehst du die Liste.'):null,el('p',{class:'mu'},'Wähle auf der Karte ein eigenes Startfeld, um deine Flugzeuge zu vergleichen. Bei aktiver Live-Verbindung werden geflogene Maschinen automatisch gespeichert.'),
+    gadder(),
+    L.length?el('div',{class:'gcards'},L.map(u=>{const p=P[u],s=gpts(u);return el('article',{class:'gcard'},el('img',{src:img(u),alt:''}),el('div',{},el('b',{},p.n),el('span',{class:'mu'},`${NAT[natOf(u)]||''}, BR ${brT(p.br)}${s?`, ${nf(s)} Punkte geholt`:''}`)),el('div',{class:'row'},p.br>=23&&p.lo_?el('button',{class:'btn pri',type:'button',on:{click:()=>pick(u)}},'Einsatz planen'):el('span',{class:'mu'},'erst ab BR 8.7'),el('button',{class:'btn',type:'button',on:{click:()=>toggleOwn(u,false)}},'Entfernen')))})):el('p',{class:'empty'},'Noch leer. Such oben ein Flugzeug oder tippe im Forschungsbaum auf das Plus.')))}
+function drawHall(L,G){let H=G.querySelector('.hall');
+  if(!H){H=el('div',{class:'hall'},el('canvas',{class:'hcv',tabindex:'0','aria-label':'3D-Halle mit deinen Flugzeugen. Pfeiltasten wechseln das Flugzeug.'}),el('div',{class:'hload',role:'status'},'Halle wird geöffnet …'),
+      el('div',{class:'htop'},el('div',{class:'ghead'},el('h2',{},'Deine Garage'),gswitch()),gadder()),el('aside',{class:'hcard',hidden:true}),el('div',{class:'hempty',hidden:true},el('b',{},'Die Halle ist noch leer'),el('span',{},'Such oben ein Flugzeug oder tippe im Forschungsbaum auf das Plus.')),
+      el('div',{class:'hbot'},el('button',{type:'button',class:'btn hall-all',on:{click:()=>HG.api?.over()}},'Ganze Halle'),el('div',{class:'hstrip',role:'group','aria-label':'Flugzeuge in der Garage'})));
+    G.replaceChildren(H);HG.api=null;HG.wait=null;
+    H.querySelector('.hcv').addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();HG.api?.step(d)}else if(e.key==='Escape')HG.api?.over()})}
+  if(!L.includes(HG.sel)&&HG.sel!==false)HG.sel=L.includes(S.p)?S.p:L[0]||null;
+  H.querySelector('.hempty').hidden=!!L.length;H.querySelector('.hbot').hidden=!L.length;
+  const st=H.querySelector('.hstrip'),x=st.scrollLeft;st.replaceChildren(...L.map(u=>el('button',{type:'button','data-u':u,'aria-pressed':String(u===HG.sel),title:P[u].n,on:{click:()=>HG.api?HG.api.select(u):hpick(u)}},el('img',{src:img(u),alt:''}),el('span',{},P[u].n),el('i',{},brT(P[u].br)))));st.scrollLeft=x;hcard();
+  if(HG.api){HG.api.set(L,HG.sel||undefined);return}
+  HG.wait||=(async()=>{try{const[m,r]=await Promise.all([import('./hangar.js'+VER),fetch('data/shapes.json'+VER)]);const dims=await r.json();if(!H.isConnected)return;HG.api=m.hangar(H.querySelector('.hcv'),{planes:P,dims,nation:natOf,onPick:hpick});HG.api.set(gsorted(),HG.sel||undefined);H.querySelector('.hload').hidden=true}catch(e){console.error(e);HG.no3d=true;if(S.view==='garage')drawGarage()}})()}
+function hpick(u){HG.sel=u||false;for(const b of $$('.hstrip button')){const on=b.dataset.u===u;b.setAttribute('aria-pressed',String(on));if(on)b.scrollIntoView({block:'nearest',inline:'nearest'})}hcard()}
+/* Karte zum gewaehlten Flugzeug */
+function hcard(){const c=$('.hcard'),u=HG.sel;if(!c)return;c.hidden=!u||!P[u];if(c.hidden)return;const p=P[u],s=gpts(u),n=natOf(u);
+  const best=p.lo_?asPlane(u,()=>['sead','depot','air'].map(r=>{const l=loadFor(r);return l?.w?.length?[r,l.w[0]]:null}).filter(Boolean)):[];
+  c.replaceChildren(el('div',{class:'hname'},el('img',{src:`img/flags/${n}.svg`,alt:NAT[n]||''}),el('h3',{},p.n)),el('p',{class:'mu'},[p.c,p.f!==p.n?p.f:null].filter(Boolean).join(', ')),
+    el('dl',{class:'facts'},el('dt',{},'Battle Rating'),el('dd',{class:'hbr'},brT(p.br)),p.v0?el('dt',{},'Tempo im Tiefflug'):null,p.v0?el('dd',{},`etwa ${nf(p.v0)} km/h`):null,s?el('dt',{},'Punkte geholt'):null,s?el('dd',{},nf(s)):null,
+      ...best.flatMap(([r,[w,k]])=>[el('dt',{},{sead:'Gegen SAMs',depot:'Gegen Depots',air:'Luftkampf'}[r]),el('dd',{},`${k}× ${W[w].n}`)])),
+    el('div',{class:'row'},p.br>=23&&p.lo_?el('button',{class:'btn pri',type:'button',on:{click:()=>pick(u)}},'Einsatz planen'):el('span',{class:'mu'},'erst ab BR 8.7'),el('button',{class:'btn',type:'button',on:{click:()=>toggleOwn(u,false)}},'Entfernen')))}
+function gsearch(){const q=norm($('#gq').value),h=$('#ghits');if(!q){h.replaceChildren();return}h.replaceChildren(...Object.entries(P).filter(([u,p])=>p.br>=23&&!own(u)&&(norm(p.n).includes(q)||norm(p.f).includes(q)||norm(u).includes(q))).sort((a,b)=>a[1].n.length-b[1].n.length).slice(0,8).map(([u,p])=>el('button',{type:'button',on:{click:()=>{HG.sel=u;toggleOwn(u,true);const q=$('#gq');q.value='';gsearch();q.focus()}}},el('img',{src:img(u),alt:''}),el('span',{},p.n),el('i',{},brT(p.br)))));if(!h.childElementCount)h.append(el('p',{class:'mu',role:'status'},'Keine weiteren passenden Flugzeuge ab BR 8.7.'))}
 
 /* ---------- Punkte und Rang ---------- */
 const CAT={radar:['SAM-Radare',100],launcher:['SAM-Werfer',30],ewr:['Frühwarnradare',60],ship:['Schiffe',150],depot:['Depots',80],aa:['Flugabwehr',40],arty:['Artillerie und Raketen',50],tank:['Panzer und Schützenpanzer',25],veh:['Fahrzeuge',15],air:['Flugzeuge',100]};

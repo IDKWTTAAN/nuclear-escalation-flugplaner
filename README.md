@@ -71,3 +71,11 @@ node tools/test_engine.js
 - Schrift: Barlow, SIL Open Font License.
 
 Inoffizielles Fanprojekt ohne Verbindung zu Gaijin Entertainment.
+
+## Höhenraster
+
+Zeile 0 der Rasterdateien `data/h_*.webp` ist **Norden**. `setMap` in `js/engine.js` dreht sie beim Laden um. Geprüft mit einem aufgezeichneten Flug: Flughöhe minus Radarhöhe weicht 1 bis 6 m vom Raster ab.
+
+## 3D-Garage
+
+`js/hangar.js` (Halle, Kamera) und `js/models.js` (Flugzeuge) laden erst, wenn die Garage offen ist. `data/shapes.json` baut `tools/build_shapes.py`. Three.js liegt als kleiner Auszug in `js/vendor`. Beim Erhöhen von `?v=` auch die Zeile `import … models.js?v=` in `js/hangar.js` anpassen.
