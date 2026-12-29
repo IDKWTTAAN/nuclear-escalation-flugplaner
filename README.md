@@ -87,3 +87,5 @@ Zeile 0 der Rasterdateien `data/h_*.webp` ist **Norden**. `setMap` in `js/engine
 Flugzeuge mit dem Merkmal `carrier_take_off` (`cv` in `planes.json`) dürfen von eigenen Trägern starten und dort landen. Träger fahren, die Planung nimmt ihren ersten Wegpunkt.
 
 Zerstörte Flugfelder fehlen in `map_obj.json` (nur Bahnen über 1 km zählen, kürzere sind Träger, Hubschrauberplätze oder Depotpisten). `fields()` in `js/live.js` nimmt sie nach drei Abfragen von der Karte und holt sie zurück, wenn sie wieder auftauchen. Die kurzen Bahnen auf Trägerrouten liefern die echte Position der eigenen Träger.
+
+Eroberungen: Depots und Flugfelder, deren Lager oder Bahn die Farbe wechselt, wechseln auch auf der Seite den Besitzer (`o.t0` = Besitzer am Anfang). Eskalationsstufe: `tally()` zählt die Punkte aus dem Kampfprotokoll, Schwellen 2500, 6000 und 15000 aus der Missionsdatei. Für die Zeit vor dem Verbinden rechnet `RATE`, das ist ein Schätzwert. Die Stufe stellt die Spielphase ein (0 Early, 1 Mid, 2 und 3 Late).
