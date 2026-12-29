@@ -101,7 +101,7 @@ const GUN={f:'gun',k:'rocket',w:{m:0},n:20,gun:1};
 /* Alle Waffen, die der Rechner je Zielart vergleichen darf */
 function roleSet(){const R={};for(const role of['sead','cas','depot','field','sea']){const q=R[role]=[];for(const f of PREF[role])for(const b of f==='arm'?[8,6,5]:[null]){const w=strike(lo(famKey(f,role,b)));if(w)q.push({f,k:w.k,w:{r:w.r,l:w.l,m:w.m,v:P[S.p].v0,...(SMALL.test(w.n)?{s:1}:{})},n:w.n_,...(b?{b}:{})})}if(!q.length&&role!=='field')q.push(GUN)}return R}
 const roleOf=k=>k==='ship'?'sea':k==='convoy'||k==='column'?'cas':k==='sam_s'||k==='sam_l'||k==='ewr'?'sead':k==='airfield'||k==='main'?'field':['strong','cover','spaa','mlrs','tbm','coast'].includes(k)?'cas':'depot';
-const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn,spots:S.spots,from:S.live&&live.from&&S.here?live.from:null});
+const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
 const LV=r=>r<.3?0:r<.8?1:r<1.7?2:3,LVT=['Gut machbar','Riskant','Sehr riskant','Lass es'];
 
 let lastCfg='',zones=null;
@@ -281,7 +281,7 @@ let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();p
 function txt(t,x,y,c='#fff',f=600,sz=13,al='center'){cx.font=`${f} ${sz}px BSC,sans-serif`;cx.textAlign=al;cx.textBaseline='middle';cx.lineWidth=3.5;cx.lineJoin='round';cx.strokeStyle='#0c1216dd';cx.strokeText(t,x,y);cx.fillStyle=c;cx.fillText(t,x,y)}
 function arrow(x,y,a,s,c){cx.save();cx.translate(x,y);cx.rotate(a);cx.beginPath();cx.moveTo(s,0);cx.lineTo(-s*.7,s*.72);cx.lineTo(-s*.7,-s*.72);cx.closePath();cx.fillStyle=c;cx.fill();cx.restore()}
 function visible(o){const L=S.layers;if(o.me)return true;if(S.rt&&S.oi!=null&&o===objs()[S.oi])return true;if(['sam_s','sam_l','airfield','main','ewr'].includes(o.k))return true;if(o.k==='ship')return true;if(o.k==='cover'||o.k==='spaa')return L.near&&view.s>.0055;return !!L.obj}
-function mark(o,i,t){const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)return;const foe=o.t!==t,dead=S.dead.includes(i),c=dead?'#7d8a93':foe?'#f0564a':'#59b2f2',z=Math.max(.8,Math.min(1.35,view.s/.007)),r=8*z;cx.lineWidth=1.6;cx.strokeStyle='#0c1216';cx.fillStyle=c;cx.globalAlpha=dead?.6:foe?1:.85;cx.beginPath();
+function mark(o,i,t){const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)return;const foe=o.t!==t,dead=S.dead.includes(i);if(dead&&live.dead[i]?.af)return;const c=dead?'#7d8a93':foe?'#f0564a':'#59b2f2',z=Math.max(.8,Math.min(1.35,view.s/.007)),r=8*z;cx.lineWidth=1.6;cx.strokeStyle='#0c1216';cx.fillStyle=c;cx.globalAlpha=dead?.6:foe?1:.85;cx.beginPath();
   if(o.k==='airfield'||o.k==='main'){const q=o.rw?.[0],a=q?Math.atan2(-(q[3]-q[1]),q[2]-q[0]):0;cx.save();cx.translate(x,y);cx.rotate(a);const w=(o.k==='main'?15:12)*z,h=3.6*z;cx.rect(-w,-h,2*w,2*h);cx.fill();cx.stroke();cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(-w+3,0);cx.lineTo(w-3,0);cx.strokeStyle='#fff';cx.lineWidth=1.3;cx.stroke();cx.restore();cx.setLineDash([])}
   else if(o.k==='sam_s'||o.k==='sam_l'){const q=o.k==='sam_l'?r*1.35:r*1.1;cx.moveTo(x,y-q);cx.lineTo(x+q,y+q*.8);cx.lineTo(x-q,y+q*.8);cx.closePath();cx.fill();cx.stroke()}
   else if(o.k==='ewr'){cx.arc(x,y,r*.95,0,7);cx.fill();cx.stroke();cx.beginPath();cx.arc(x,y,r*.42,0,7);cx.fillStyle='#0c1216';cx.fill()}
@@ -312,7 +312,7 @@ function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=objs()
   // Maßstab
   const kmp=[1,2,5,10,20,50].find(k=>k*1000*view.s>70)||50,wd=kmp*1000*view.s;cx.fillStyle='#e6ecef';cx.fillRect(CW-wd-14,CH-14,wd,2.5);txt(kmp+' km',CW-14-wd/2,CH-24,'#e6ecef',500,13)}
 function posAt(r,d){let s=0;for(const l of r.legs){if(s+l.d>=d){const f=(d-s)/l.d;return[l.a[0]+(l.b[0]-l.a[0])*f,l.a[1]+(l.b[1]-l.a[1])*f]}s+=l.d}return null}
-function nearest(px,py){let b=null,bd=20;objs().forEach((o,i)=>{if(!visible(o))return;const d=Math.hypot(X(o.x)-px,Z(o.z)-py)-(o.k==='cover'||o.k==='spaa'?-6:0);if(d<bd){bd=d;b=i}});return b}
+function nearest(px,py){let b=null,bd=20;objs().forEach((o,i)=>{if(!visible(o)||live.dead[i]?.af&&S.dead.includes(i))return;const d=Math.hypot(X(o.x)-px,Z(o.z)-py)-(o.k==='cover'||o.k==='spaa'?-6:0);if(d<bd){bd=d;b=i}});return b}
 function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o),q=ranks.find(r=>r.oi===i);
   const k=[el('h3',{},(mine?'Eigen: ':'')+oname(o))];if(ws.length)k.push(...ws.slice(0,3).map(w=>el('p',{},`${w.n}: ${km(w.r)}`,el('span',{class:'mu'},` ${GK[w.k]}`))));
   if(q)k.push(el('p',{},lvEl(q.risk),`, ${nf(q.pts)} Punkte`));
@@ -321,7 +321,7 @@ function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o)
   if(mine&&o.c==='aircraftcarrier')k.push(el('p',{class:'mu'},P[S.p].cv?'Startplatz und Landebahn für dein Flugzeug. Er fährt seine Route ab.':'Startplatz nur für trägerfähige Flugzeuge, deins gehört nicht dazu.'));
   if(open){const row=el('div',{class:'row'});if(!mine&&(roleOf(o.k)!=='sea'||PREF.sea.some(f=>lo(f+'_sea'))))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>target(i)}},'Route hierhin'));
     if(o.live);else if(o.me)row.append(el('button',{class:'btn',type:'button',on:{click:()=>delSpot(i)}},'Löschen'));
-    else if(!mine&&!['airfield','main'].includes(o.k))row.append(el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},S.dead.includes(i)?'Steht wieder':'Ist zerstört'));
+    else if(!mine||['airfield','main'].includes(o.k))row.append(el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},S.dead.includes(i)?'Steht wieder':'Ist zerstört'));
     if(mine&&(['airfield','main'].includes(o.k)||o.c==='aircraftcarrier'&&P[S.p].cv))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{const on=S.spawn!==i;S.spawn=on?i:null;closeTip();if(on)advise(i);else{adv=null;refresh()}}}},S.spawn===i?'Startfeld automatisch wählen':'Ich starte hier'));
     if(row.children.length)k.push(row)}return k}
 function placeTip(i,open){const t=$('#tip'),o=objs()[i];t.replaceChildren(...tipHtml(i,open));t.hidden=false;t.classList.toggle('open',!!open);const x=X(o.x),y=Z(o.z),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(6,Math.min(CW-w-6,x+18))+'px';t.style.top=Math.max(6,Math.min(CH-h-6,y-h/2))+'px'}

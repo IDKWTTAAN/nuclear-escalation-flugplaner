@@ -21,11 +21,11 @@ function liveIn(o,i){
   if(!i||i.valid===false||!Array.isArray(o)||!Array.isArray(i.map_min)||!Array.isArray(i.map_max)||![...i.map_min,...i.map_max].every(num)){live.o=[];live.pos=null;live.wait=1;return}
   live.wait=0;const [x0,z0]=i.map_min,[x1,z1]=i.map_max,wx=x=>x0+x*(x1-x0),wz=y=>z1-y*(z1-z0);if(!(x1>x0&&z1>z0))return;live.half=(x1-x0)/2;
   live.o=o.slice(0,1200).map(q=>{const c=Array.isArray(q['color[]'])?q['color[]'].map(Number):[1,3,5].map(k=>parseInt(String(q.color||'').slice(k,k+2),16)||0),f=num(q.sx)&&num(q.ex),x=f?(q.sx+q.ex)/2:q.x,y=f?(q.sy+q.ey)/2:q.y;if(!num(x)||!num(y)||f&&q.sx===q.ex&&q.sy===q.ey)return null;
-    const me=q.icon==='Player';return{type:String(q.type||''),icon:String(q.icon||''),x:wx(x),z:wz(y),dx:num(q.dx)?q.dx:0,dy:num(q.dy)?q.dy:0,foe:!me&&c[0]>c[2]+40&&c[0]>c[1]+40,me}}).filter(Boolean);
+    const me=q.icon==='Player';return{type:String(q.type||''),icon:String(q.icon||''),x:wx(x),z:wz(y),...(f?{len:Math.hypot(q.ex-q.sx,q.ey-q.sy)*(x1-x0)}:{}),dx:num(q.dx)?q.dx:0,dy:num(q.dy)?q.dy:0,foe:!me&&c[0]>c[2]+40&&c[0]>c[1]+40,me}}).filter(Boolean);
   const me=live.o.find(q=>q.me);live.pos=me?[me.x,me.z]:null;if(me&&(me.dx||me.dy))live.nose=live.hd=Math.atan2(me.dx,-me.dy);{const M=motion();if(M&&M.v>=60)live.hd=M.hd}
   const now=Date.now(),R=6;live.hist.push({t:live.t0||now,me:live.pos,fr:live.o.filter(q=>q.type==='aircraft'&&!q.foe).map(q=>[q.x,q.z]),rd:live.o.filter(q=>q.foe&&(q.icon==='Radar'||q.icon==='SAM')).map(q=>[q.x,q.z,q.icon])});while(live.hist.length&&now-live.hist[0].t>HOLD)live.hist.shift();
   if(live.follow&&live.pos&&view){view.x=live.pos[0];view.z=live.pos[1]}
-  if(detect())return;liveSpots();draw()}
+  if(detect())return;fields();liveSpots();draw()}
 /* Karte und Seite an Flugfeldern und Depots erkennen. Weil es jede Karte auch gespiegelt gibt, passen immer zwei Lagen:
    Welche SAMs der Gegner hat, verraten dann eigene Schiffe und Radare. Reicht das nicht, fragt die Seite einmal nach. */
 const SHIP=/^Missile/;
@@ -33,17 +33,31 @@ function misfit(id,v,t,e){const I=live.names?.icons;if(!I)return 0;const ex={},o
   for(const q of live.o)if(!q.foe&&q.type==='ground_model'&&(SHIP.test(q.icon)||q.icon==='Radar'))ob[q.icon]=(ob[q.icon]||0)+1;
   let p=0;for(const k in ob){const d=ob[k]-(ex[k]||0);if(d>0)p+=d*(SHIP.test(k)?4:1)}for(const k in ex)p+=Math.max(0,ex[k]-(ob[k]||0))*.1;return p}
 const fitEra=(id,v,t)=>Math.min(...(S.p?erasFor(P[S.p].br):D.eras.map((_,i)=>i)).map(e=>misfit(id,v,t,e)));
-function detect(){const f=live.o.filter(q=>q.type==='airfield');if(f.length<2)return 0;let c=[];
+/* Als airfield meldet das Spiel auch Traeger, Hubschrauberplaetze und kurze Pisten. Echte Flugfelder sind laenger als 1 km */
+const BIG=q=>q.type==='airfield'&&q.len>1000;
+function detect(){const f=live.o.filter(BIG);if(f.length<2)return 0;let c=[];
   for(const id in D.maps)if(!live.half||Math.abs(D.maps[id].half-live.half)<4000)for(const v of['a','b'])for(const t of[1,2]){const A=D.maps[id].v[v].filter(o=>o.rw);let n=0;for(const q of f)if(A.some(o=>(o.t!==t)===q.foe&&Math.hypot(o.x-q.x,o.z-q.z)<2500))n++;if(n>=2&&n>=f.length*.6)c.push({n,id,v,t})}
   const mx=Math.max(0,...c.map(q=>q.n));c=c.filter(q=>q.n===mx);live.map=c.length?c[0].id:null;if(!c.length)return 0;
   const isCur=q=>q.id===S.map&&q.v===cfg().variant&&q.t===cfg().team,place=c[0].id+[...f].filter(q=>!q.foe).length;
   if(live.known&&live.known.id===c[0].id&&c.some(q=>q.v===live.known.v&&q.t===live.known.t))c=c.filter(q=>q.v===live.known.v&&q.t===live.known.t);
   else{live.known=null;if(c.length>1){c.forEach(q=>q.p=fitEra(q.id,q.v,q.t));c.sort((a,b)=>a.p-b.p||isCur(b)-isCur(a));if(c[1].p-c[0].p>=3)live.known=c[0];else c.sort((a,b)=>isCur(b)-isCur(a))}else live.known=c[0]}
   live.ask=live.known?null:c;const b=c[0],k=[b.id,b.v,b.t].join(),same=isCur(b);if(live.key===k&&same)return 0;
-  const fresh=live.key!==k;live.key=k;if(fresh){live.dead={};live.parts={};live.open=[];restore(k)}
+  const fresh=live.key!==k;live.key=k;if(fresh){live.dead={};live.parts={};live.open=[];live.miss={};live.fOn=live.fn=0;live.mv0=S.mv=null;restore(k)}
   if(same){if(fresh)syncDead();return 0}
   S.map=b.id;S.foe=b.t===2?'ost':'west';const mn=D.maps[b.id].v[b.v].find(o=>o.k==='main'&&o.t===b.t),sd=sideList();S.side=Math.hypot(mn.x-sd[0].x,mn.z-sd[0].z)<5000?0:1;
   S.oi=null;S.spots=[];S.spawn=null;S.force=null;view=null;S.dead=Object.keys(live.dead).map(Number);closeTip();if(S.p)refresh();return 1}
+/* Zerstoerte Flugfelder verschwinden aus der Karte des Spiels, egal wer sie zerstoert hat. Erst nach drei Abfragen ohne sie gelten sie als weg.
+   Eigene Traeger stehen als kurze Bahn auf ihrer Route, daraus kommt ihre wirkliche Position */
+const AF=o=>o.k==='airfield'||o.k==='main';
+function fields(){if(!live.map||live.map!==S.map||!S.p)return;const O=objs(),t=cfg().team,F=live.o.filter(BIG),miss=live.miss||={};if(!F.length)return;
+  let any=0;O.forEach((o,i)=>{if(!AF(o))return;const up=F.some(q=>q.foe===(o.t!==t)&&Math.hypot(q.x-o.x,q.z-o.z)<2500);if(up)any=1});if(!any)return;
+  O.forEach((o,i)=>{if(!AF(o))return;const up=F.some(q=>q.foe===(o.t!==t)&&Math.hypot(q.x-o.x,q.z-o.z)<2500);
+    if(up){miss[i]=0;if(live.dead[i]?.af)revive(i,1)}else if((miss[i]=(miss[i]||0)+1)===3&&!live.dead[i]){live.dead[i]={at:Date.now(),back:null,sure:1,af:1};if(S.spawn===i)S.spawn=null;if(live.fOn)say('target_down',`${o.t===t?'Eigenes ':''}${oname(o)} zerstört.`,{gap:2,id:'down'+i});syncDead()}});
+  if(Object.values(miss).some(v=>v>=3)||(live.fn=(live.fn||0)+1)>4)live.fOn=1;
+  const seg=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],u=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p.x-a[0]-u*dx,p.z-a[1]-u*dz)},mv={};
+  for(const q of live.o){if(q.type!=='airfield'||q.foe||!(q.len>150&&q.len<480))continue;let b=null;O.forEach((o,i)=>{if(o.c!=='aircraftcarrier'||o.t!==t||mv[i])return;const d=Math.min(...o.p.map((a,j)=>seg(q,a,o.p[(j+1)%o.p.length])));if(d<3000&&(!b||d<b.d))b={i,d}});if(b)mv[b.i]=[Math.round(q.x),Math.round(q.z)]}
+  let far=0;for(const i in mv){const o=O[i],p=live.mv0?.[i];o.x=mv[i][0];o.z=mv[i][1];if(!p||Math.hypot(p[0]-o.x,p[1]-o.z)>4000)far=1}
+  if(far){live.mv0=mv;S.mv=mv;if(P[S.p].cv){clearTimeout(live.rf);live.rf=setTimeout(()=>refresh(1),300)}}}
 function setFoe(q){live.known=q;live.ask=null;live.hist=[];live.ld=0;live.lt=0;detect();liveBox()}
 function restore(k){try{const s=JSON.parse(sessionStorage.getItem('nefp-dead')||'null');if(s&&s.key===k&&Date.now()-s.at<30*60e3){live.dead=s.dead||{};live.parts=s.parts||{};live.ld=s.ld||0;live.lt=s.lt||0}}catch(e){}}
 /* Einzelne Fahrzeuge zu Zielen buendeln. Was schon auf der Karte steht, bleibt weg */
@@ -97,7 +111,7 @@ function timers(){if(Object.keys(live.dead).some(i=>!S.dead.includes(+i)))syncDe
     else if(!q.sure&&now-q.at>25e3&&cur?.rd.some(r=>r[2]==='Radar'&&Math.hypot(r[0]-o.x,r[1]-o.z)<1200))revive(+i,1)}
   live.open=live.open.filter(q=>now-q.t<12*60e3)}
 function onLog(L){const now=Date.now(),hist=!live.ld,lastT=L.length?L[L.length-1].time:0,ks=[];
-  for(const q of L){if(!num(q.id))continue;live.raw.push(q);if(live.raw.length>1500)live.raw.splice(0,300);scoreMsg(q);if(num(q.time)&&q.time<live.lt-30){ks.length=0;if(!hist){live.known=null;live.dead={};live.parts={};live.open=[];S.dead=[];S.spots=[]}live.seen.clear()}live.ld=Math.max(live.ld,q.id);if(num(q.time))live.lt=q.time;const k=parse(String(q.msg||''));if(k){ks.push([k,now-(num(q.time)?(lastT-q.time)*1e3:0)]);k.units.forEach(u=>live.seen.add(u))}
+  for(const q of L){if(!num(q.id))continue;live.raw.push(q);if(live.raw.length>1500)live.raw.splice(0,300);scoreMsg(q);if(num(q.time)&&q.time<live.lt-30){ks.length=0;if(!hist){live.known=null;live.dead={};live.parts={};live.open=[];live.miss={};live.fOn=live.fn=0;live.mv0=S.mv=null;S.dead=[];S.spots=[]}live.seen.clear()}live.ld=Math.max(live.ld,q.id);if(num(q.time))live.lt=q.time;const k=parse(String(q.msg||''));if(k){ks.push([k,now-(num(q.time)?(lastT-q.time)*1e3:0)]);k.units.forEach(u=>live.seen.add(u))}
     const pl=String(q.msg||'').match(/^(.*?) \(([^()]*)\)/);if(pl&&P[live.type]&&pl[2].replace(/^[^\w]+/,'')===P[live.type].n){const n=pl[1].trim();if(!live.cand.includes(n)){live.cand.unshift(n);live.cand.length=Math.min(6,live.cand.length)}}}
   if(!live.map||!S.p)return;if(live.ask&&live.me)for(const [k] of ks)if(k.by.includes(live.me)){const w=live.ask.filter(q=>D.maps[q.id].v[q.v].some(o=>o.t!==q.t&&!['strong'].includes(o.k)&&D.comps[o.e[S.era]]?.some(([u])=>k.units.includes(u))));if(w.length===1){setFoe(w[0]);return}}if(hist||ks.length)guessEra();for(const [k,t] of ks)onKill(k,t,hist)}
 /* Match-BR aus den gemeldeten Einheiten ableiten */
@@ -160,7 +174,7 @@ function gauges(s,q){if(!s||s.valid===false){live.g=null;live.fu=[];return}const
   live.g={f,f0:v('Mfuel0, kg'),rate,min:rate>1?f/rate:null,ny:v('Ny'),aoa:v('AoA, deg'),m:v('M'),ias:v('IAS, km/h'),tas:v('TAS, km/h'),vy:v('Vy, m/s'),gear:v('gear, %'),flaps:v('flaps, %'),brake:v('airbrake, %'),eng,fire:q?Object.keys(q).filter(k=>/^weapon\d/.test(k)&&q[k]>.5).length:0};
   live.gmax=Math.max(live.gmax||0,live.g.ny||0);
   if(!live.pos||live.g.min==null)return;const home=homeField();live.home=home;if(home&&live.g.tas>300){const need=home.d/1000/live.g.tas*60;if(live.g.min<need*1.35+1.5)say('fuel',`Treibstoff knapp: ${Math.floor(live.g.min)} min. Heim zu ${oname(home.o)}, ${clockT(home.o.x,home.o.z)} Uhr, ${km(home.d)}.`,{prio:2,gap:60})}}
-function homeField(){if(!live.pos||live.map!==S.map)return null;const cv=P[S.p]?.cv?live.o.filter(q=>!q.foe&&/carrier/i.test(q.icon||'')).map(q=>({...(objs().find(o=>o.t===cfg().team&&o.c==='aircraftcarrier')||{k:'airfield'}),x:q.x,z:q.z})):[];return objs().filter(o=>o.t===cfg().team&&(o.k==='airfield'||o.k==='main')).concat(cv).map(o=>({o,d:Math.hypot(o.x-live.pos[0],o.z-live.pos[1])})).sort((a,b)=>a.d-b.d)[0]||null}
+function homeField(){if(!live.pos||live.map!==S.map)return null;const cv=P[S.p]?.cv&&S.mv?Object.keys(S.mv).map(i=>objs()[i]).filter(o=>o?.c):[];return objs().filter((o,i)=>o.t===cfg().team&&!S.dead.includes(i)&&(o.k==='airfield'||o.k==='main')).concat(cv).map(o=>({o,d:Math.hypot(o.x-live.pos[0],o.z-live.pos[1])})).sort((a,b)=>a.d-b.d)[0]||null}
 
 /* ---------- Abfrage ---------- */
 async function get(u){const r=await fetch(API+u,{cache:'no-store',signal:AbortSignal.timeout(20000)}),t=await r.text();return t?JSON.parse(t):null}
@@ -204,7 +218,7 @@ function liveBox(){const b=$('#live');if(!b)return;const O=objs(),K=ok(),fo=live
     if(live.ask)kids.push(el('div',{class:'opn ask'},el('span',{},el('b',{},'Welche SAMs hat der Gegner? '),'Das zeigt die Spielkarte hier nicht eindeutig. Bis du wählst, können Zonen und Warnungen falsch sein.'),...live.ask.map(q=>el('button',{class:'btn',type:'button',on:{click:()=>setFoe(q)}},q.t===2?'Ost (S-75, Buk, S-300)':'NATO (HAWK, Patriot)'))));
     if(live.open.length)kids.push(el('h4',{},'Zerstört, aber welche?'),el('p',{class:'mu'},'Das Spiel meldet den Abschuss, nicht den Ort. Bis du wählst, gilt die Stellung als aktiv.'),...live.open.map(q=>el('div',{class:'opn'},el('span',{},`${q.n}× ${q.name}`),...q.cand.filter(i=>O[i]&&!S.dead.includes(i)).map(i=>el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},oname(O[i]))),el('button',{class:'btn',type:'button',on:{click:()=>{live.open=live.open.filter(x=>x!==q);liveBox()}}},'Weiß nicht'))));
     if(SC.m.length&&live.me){const m=SC.m[SC.m.length-1];kids.push(el('div',{class:'ptl'},el('span',{},el('b',{},nf(m.pts)),' Punkte in diesem Gefecht'),el('button',{class:'link',type:'button',on:{click:()=>show('rank')}},RANKS[rankOf(SC.pts)][1])))}
-    if(D_.length)kids.push(el('h4',{},'Zerstört'),el('ul',{class:'tl kl'},D_.map(([i,q])=>el('li',{},el('span',{},oname(O[i]),el('small',{class:'mu',style:'display:block'},(q.back?`kommt in etwa ${Math.max(1,Math.ceil((q.back-now)/6e4))} min wieder`:'bleibt nach heutigem Stand weg')+(q.sure?'':', Ort vermutet'))),el('button',{class:'btn',type:'button',on:{click:()=>kill(+i)}},'Steht noch')))));
+    if(D_.length)kids.push(el('h4',{},'Zerstört'),el('ul',{class:'tl kl'},D_.map(([i,q])=>el('li',{},el('span',{},(O[i].t===cfg().team?'Eigenes ':'')+oname(O[i]),el('small',{class:'mu',style:'display:block'},(q.back?`kommt in etwa ${Math.max(1,Math.ceil((q.back-now)/6e4))} min wieder`:q.af?'laut Karte im Spiel weg, die Flak dort kann noch stehen':'bleibt nach heutigem Stand weg')+(q.sure?'':', Ort vermutet'))),el('button',{class:'btn',type:'button',on:{click:()=>kill(+i)}},'Steht noch')))));
     if(tg.length)kids.push(el('h4',{},'Fahrende Ziele, bestes zuerst'),el('ul',{class:'tl'},tg.map(q=>{const o=O[q.oi];return el('li',{},el('button',{type:'button','aria-pressed':String(q.oi===S.oi),on:{click:()=>target(q.oi)}},el('span',{},KIND[o.k]),lvEl(q.risk),el('span',{class:'mu'},`${o.n} Fahrzeug${o.n>1?'e':''}${me?', '+km(Math.hypot(o.x-me[0],o.z-me[1]))+' entfernt':''}`)))})))}
   b.replaceChildren(...kids.filter(Boolean))}
 /* alles, was das Spiel ueber das eigene Flugzeug und die Lage verraet */

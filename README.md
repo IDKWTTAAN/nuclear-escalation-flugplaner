@@ -85,3 +85,5 @@ Zeile 0 der Rasterdateien `data/h_*.webp` ist **Norden**. `setMap` in `js/engine
 `data/maps.json` enthält je Luftabwehr unter `i`, welche Waffe anfliegende Munition beschießt: Art, Reichweite, Schutzradius um die Einheit (aus `targetMsl`, `AttackShellMaxRadius`, `shellGroundRangeMax`). `Engine.guard`, `pass` und `shoot` schätzen daraus, wie viel durchkommt. Die Faktoren in `pass` sind an Spielerberichten geeicht, nicht aus den Spieldaten. Werfer mit mehreren Raketentypen (Mk 13 auf Schiffen) zählen mit der weitesten Rakete. Nur die Luftabwehr neu bauen: `tools/build_maps.py <karten> <datamine> . --nur-aa`.
 
 Flugzeuge mit dem Merkmal `carrier_take_off` (`cv` in `planes.json`) dürfen von eigenen Trägern starten und dort landen. Träger fahren, die Planung nimmt ihren ersten Wegpunkt.
+
+Zerstörte Flugfelder fehlen in `map_obj.json` (nur Bahnen über 1 km zählen, kürzere sind Träger, Hubschrauberplätze oder Depotpisten). `fields()` in `js/live.js` nimmt sie nach drei Abfragen von der Karte und holt sie zurück, wenn sie wieder auftauchen. Die kurzen Bahnen auf Trägerrouten liefern die echte Position der eigenen Träger.

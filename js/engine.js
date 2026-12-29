@@ -30,11 +30,13 @@ class Engine{
   }
   see(p,x,z,alt){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),k=Math.min(p.n-1,Math.floor(d/STEP));let a=Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*AZ)%AZ;return alt>=p.t[a*p.n+k]}
   /* Alle Stellungen der Karte plus vom Spieler eingetragene Punkte */
-  obs(st){return st.spots&&st.spots.length?this.data.maps[st.map].v[st.variant].concat(st.spots):this.data.maps[st.map].v[st.variant]}
+  obs(st){if(!st.mv)return this.obs0(st);const k=JSON.stringify(st.mv);if(this.mvk===k&&this.mvs===st)return this.mvv;const O=this.obs0(st).slice();for(const i in st.mv)if(O[i])O[i]={...O[i],x:st.mv[i][0],z:st.mv[i][1]};this.mvk=k;this.mvs=st;return this.mvv=O}
+  obs0(st){return st.spots&&st.spots.length?this.data.maps[st.map].v[st.variant].concat(st.spots):this.data.maps[st.map].v[st.variant]}
   threats(st){ // gegnerische Luftabwehr als Liste einzelner Waffen
     const D=this.data,mp=D.maps[st.map],out=[];
     this.obs(st).forEach((o,oi)=>{
-      if(o.t===st.team||st.dead&&st.dead.includes(oi))return;
+      /* Die Flak am Platz kann noch stehen, auch wenn das Flugfeld zerstoert ist */
+      if(o.t===st.team||st.dead&&st.dead.includes(oi)&&o.k!=='airfield'&&o.k!=='main')return;
       const best={};
       for(const [u,n] of D.comps[o.e[st.era]]){const a=D.aa[u];if(!a)continue;for(const w of a.w){const b=best[w.k];if(!b||b.r<w.r)best[w.k]={...w,u,n}}}
       for(const k in best){const w=best[k];
@@ -59,7 +61,7 @@ class Engine{
   reach(t,l){ // effektive Reichweite gegen tief fliegende Ziele ist bei Weitbereich-SAMs kleiner
     return l===0&&t.r>40000?40000:t.r}
   fighters(st){ // Schaetzmodell fuer die typischen Wege der Gegnerflieger
-    const m=this.maps[st.map],ob=this.obs(st),S=2*m.def.half,ph=st.phase;
+    const m=this.maps[st.map],ob=this.obs(st).filter((o,i)=>!((o.k==='airfield'||o.k==='main')&&st.dead&&st.dead.includes(i))),S=2*m.def.half,ph=st.phase;
     const own=ob.filter(o=>o.t===st.team),en=ob.filter(o=>o.t!==st.team),af=q=>q.filter(o=>o.k==='airfield'||o.k==='main');
     const E=af(en),M=af(own),lines=[],mid=(a,b,f)=>[a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f];
     const near=(a,q,n)=>q.map(o=>[Math.hypot(o.x-a.x,o.z-a.z),o]).sort((x,y)=>x[0]-y[0]).slice(0,n).map(q=>q[1]);
@@ -157,7 +159,7 @@ class Engine{
         out.push([l*N*N+c,d])}}
     return out;
   }
-  spawns(st,F){if(st.from&&st.spawn!==-2)return[[{x:st.from[0],z:st.from[1],k:'pos',t:st.team},-1]];return this.obs(st).map((o,i)=>[o,i]).filter(([o,i])=>o.t===st.team&&(o.k==='airfield'||o.k==='main'||st.P?.cv&&o.c==='aircraftcarrier')&&(st.spawn==null||st.spawn<0||st.spawn===i))}
+  spawns(st,F){if(st.from&&st.spawn!==-2)return[[{x:st.from[0],z:st.from[1],k:'pos',t:st.team},-1]];const up=i=>!(st.dead&&st.dead.includes(i)),all=this.obs(st).map((o,i)=>[o,i]).filter(([o,i])=>o.t===st.team&&(o.k==='airfield'||o.k==='main'||st.P?.cv&&o.c==='aircraftcarrier')),ok=all.filter(([,i])=>up(i)),L=ok.length?ok:all,q=st.spawn==null||st.spawn<0?L:L.filter(([,i])=>st.spawn===i);return q.length?q:L}
   /* Bewertet alle Ziele: Risiko fuer An- und Abflug, Lohnenswertes zuerst */
   /* Wie weit man zum Zielen aus dem Tiefflug hoch muss, in km Flugstrecke */
   pop(F,u,k){if(u>=N*N)return 0;return F.sam[1][u]*({arm:1,glide:1.6,cruise:1.2,gps:1.6,agm:2.6,lgb:3.5,tv:3,rocket:1.1,bomb:2.8,cluster:1,drag:0,asm:.5}[k]??2)*.6}
@@ -186,7 +188,7 @@ class Engine{
   cands(st,o,roles){const role=Engine.roleFor(o.k),b=this.band(st,o);return(roles[role]||[]).filter(c=>c.b==null||c.b===b)}
   rank(st,roles){
     const F=this.field(st),W=1.6,S=this.spawns(st,F);
-    const key=this.fk+'|'+st.spawn+'|'+st.from;if(this.rk!==key){this.rk=key;this.rv=this.dijkstra(F,S.map(([o])=>[this.cellOf(F.m,o.x,o.z),0]),W)}
+    const key=this.fk+'|'+st.spawn+'|'+st.from+'|'+st.P.cv+JSON.stringify(st.mv||0);if(this.rk!==key){this.rk=key;this.rv=this.dijkstra(F,S.map(([o])=>[this.cellOf(F.m,o.x,o.z),0]),W)}
     const G=this.rv,res=[];
     this.obs(st).forEach((o,oi)=>{
       if(o.t===st.team||o.me&&!o.live||![...(o.live?['convoy','column','ship']:[]),'sam_s','sam_l','ewr','fuel','ammo','base','airfield','main','strong','cover','spaa','mlrs','tbm','coast'].includes(o.k)||st.dead&&st.dead.includes(oi))return;
@@ -284,7 +286,7 @@ class Engine{
   /* Karte der fliegbaren Zonen im Tiefflug. Klassen: 0 gruen, 1 gelb, 2 rot, 3 tiefrot, 4 dauerhaft tiefrot */
   static cls(v){return v<.012?0:v<.05?1:v<.12?2:3}
   zones(st){
-    const F=this.field(st),m=F.m,h=m.def.half,A=m.def.area,NN=N*N,key=this.fk+'|'+st.spawn+'|'+st.from;if(this.zk===key)return this.zv;
+    const F=this.field(st),m=F.m,h=m.def.half,A=m.def.area,NN=N*N,key=this.fk+'|'+st.spawn+'|'+st.from+'|'+st.P.cv+JSON.stringify(st.mv||0);if(this.zk===key)return this.zv;
     const rate=F.sam[0],perm=new Float32Array(NN),top=new Float32Array(NN).fill(1e5),by={};
     for(const t of F.T){
       if(t.o.k==='airfield'||t.o.k==='main')this.each(m,t,st.P,[0],(c,l,v)=>{perm[c]+=v});
