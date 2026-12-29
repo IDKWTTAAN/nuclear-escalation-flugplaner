@@ -30,6 +30,7 @@ Ohne eigene Dateien spielt die Seite kurze Hinweistöne. Wie eigene Ansagen eing
 - Flugzeug, Karte, Seite und Match-BR einstellen, eigene Position und sichtbare Gegner zeigen
 - Zonen überwachen und mit Ton und Text warnen (Zone hier, Zone voraus, zu hoch, Gegnerjäger, neue Flugabwehr in der Nähe)
 - zerstörte Stellungen aus dem Kampfprotokoll übernehmen und die Zonen neu rechnen. Frühwarnradare und Depots kommen nach 15, Flak an Depots und SAMs nach 12 Minuten zurück. SAM-Stellungen haben keinen Zeitgeber.
+- den eigenen Punkt von der Spielkarte (Mitteltaste, `point_of_interest`) übernehmen: als Ziel samt Route, dazu Uhrzeit, Kurs, Entfernung und Flugzeit
 
 Das Protokoll nennt keinen Ort. Eigene Treffer werden über die eigene Position zugeordnet (dafür den Spielernamen eintragen), Treffer anderer nur, wenn es eindeutig genug ist. Sonst fragt die Seite nach. Angezeigt wird nur, was auch die Spielkarte zeigt. Die Daten bleiben im Browser.
 

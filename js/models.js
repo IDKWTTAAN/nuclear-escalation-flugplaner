@@ -4,7 +4,7 @@
    v Seitenleitwerke {x,y,c Neigung,s:[[Hoehe,vorn,hinten]]}  i Triebwerkskaesten {x,s:[[laengs,Breite,Hoehe,Mitte,Kantigkeit]]}
    e Duesen [x,Hoehe,laengs,Radius]  c Kanzel [von,bis,Breite,Hoehe,Mitte]  r Radarnase bis  g Fahrwerk [laengs,x]  t Raketen an den Fluegelspitzen  p Aussenlasten */
 import * as T from './vendor/three.min.js';
-import {project,paintSkin} from './skin.js?v=18';
+import {project,paintSkin} from './skin.js?v=19';
 
 const A={
 f16:{b:[[0,.002,.002,-.012],[.08,.021,.022,-.006],[.17,.032,.034,0],[.28,.038,.042,.004],[.42,.05,.044,.002,2.6],[.62,.058,.042,0,2.8],[.8,.05,.042,0,2.5],[.93,.04,.04]],i:[{x:0,s:[[.33,.032,.024,-.058,3],[.45,.035,.03,-.045,2.8],[.7,.03,.03,-.02]]}],w:[[.1,.27,.8,.002],[.27,.47,.8,0],[1,.665,.775,0]],h:[[.1,.83,1,-.006],[.58,.945,1.02,-.012]],v:[{x:0,y:.035,s:[[0,.62,.93],[.03,.7,.94],[.2,.86,.97]]}],e:[[0,0,.93,.036]],c:[.15,.38,.027,.042,.03],r:.12,t:1,g:[.55,.07]},
