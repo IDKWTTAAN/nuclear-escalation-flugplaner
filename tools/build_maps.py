@@ -25,29 +25,55 @@ names={}
 for row in csv.reader(open(DM+'/lang.vromfs.bin_u/lang/units.csv',encoding='utf-8'),delimiter=';'):
     if row: names[row[0].lower()]=row[4] or row[1]
 specs=json.load(open(REF+'/unit_specs.json'))
-aa={}
-for u,v in specs.items():
-    ws=[]
-    for w in v['weapons']:
-        g=idx.get(w['name'].lower())
-        x=json.load(open(g)) if g else {}
-        gt=find(x,'guidanceType')
-        rs=find(x,'radarSeeker')
-        rng=min(w.get('ai_maximum') or 1e9, w.get('effective_maximum') or find(x,'rangeMax') or 1e9)
+UN={os.path.basename(g)[:-5].lower():g for d in('tankmodels','ships') for g in glob.glob(DM+f'/aces.vromfs.bin_u/gamedata/units/{d}/*.blkx')}
+SHIP=('typeShip','typeDestroyer','typeTorpedoGunBoat','typeGunBoat','typeCruiser','typeFrigate')
+def dicts(o):
+    if isinstance(o,dict):
+        yield o
+        for v in o.values(): yield from dicts(v)
+    elif isinstance(o,list):
+        for v in o: yield from dicts(v)
+def gunners(u):
+    # Regeln der KI-Schuetzen je Waffe: beschiesst sie Munition (targetMsl), wie weit, und wie nah muss deren Ziel an der Einheit liegen
+    g=UN.get(u.lower()); out={}
+    for o in dicts(json.load(open(g))) if g else []:
+        if o.get('targetMsl') and o.get('blk'):
+            mx=o.get('attackMaxRadius') or o.get('AttackMaxRadius'); mx=mx[0] if isinstance(mx,list) else mx
+            out[os.path.basename(o['blk'])[:-4].lower()]=(o.get('AttackShellMaxRadius'),o.get('shellGroundRangeMax') or 0,mx)
+    return out
+def arm(name,ut,aimax,aimin,eff):
+    """Alle Geschosse eines Werfers; das mit der groessten Reichweite zaehlt (Mk 13 traegt RIM-24 und RIM-66)"""
+    g=idx.get(name.lower()); x=json.load(open(g)) if g else {}; res=[]
+    if name=='160mm_spyder_launcher_user_cannon': return dict(k='arh',r=30000,min=round(find(x,'minDistance') or 0),mp=60.0,g=find(x,'loadFactorMax') or 0) # Derby ER
+    for b in [q for q in dicts(x) if isinstance(q.get('guidance'),dict) or 'guidanceType' in q and 'rangeMax' in q] or [x]:
+        gt=find(b,'guidanceType'); rs=find(b,'radarSeeker')
         if gt=='sns': continue
-        if w['name']=='160mm_spyder_launcher_user_cannon': k='arh'; rng=30000 # Derby ER
-        elif rs is not None: k='sarh' if rs.get('semiActive',False) or (rs.get('active') is False and 'semiActive' not in rs) else 'arh'
-        elif gt=='optical': k='ir'
+        rng=min(aimax or 1e9,(find(b,'rangeMax') if gt else None) or eff or 1e9)
+        if isinstance(rng,list): rng=eff or 1e9
+        if rs is not None: k='sarh' if rs.get('semiActive',False) or (rs.get('active') is False and 'semiActive' not in rs) else 'arh'
+        elif gt=='optical': k='arh' if rng>20000 else 'ir'
         elif gt=='saclos': k='saclos'
         elif gt is None:
-            if v['unit_type'] not in('typeSPAA','typeShip') or rng>6000: continue
+            if ut!='typeSPAA' and ut not in SHIP or rng>6000: continue
             k='gun'
         else: continue
         if rng>=1e8: continue
-        mp=find(x,'multipathEffect'); ws.append(dict(k=k,r=round(rng),min=round(find(x,'minDistance') or 0),mp=mp[2] if mp else 0,g=find(x,'loadFactorMax') or 0))
+        mp=find(b,'multipathEffect'); res.append(dict(k=k,r=round(rng),min=round(find(b,'minDistance') or 0),mp=mp[2] if mp else 0,g=find(b,'loadFactorMax') or 0))
+    return max(res,key=lambda q:q['r']) if res else None
+aa={}
+for u,v in specs.items():
+    ws=[];gn=gunners(u);ic=[]
+    for w in v['weapons']:
+        q=arm(w['name'],v['unit_type'],w.get('ai_maximum'),w.get('ai_minimum'),w.get('effective_maximum'))
+        if not q: continue
+        ws.append(q); r=gn.get(w['name'].lower())
+        if r: ic.append([q['k'],round(min(q['r'],r[0] or 1e9,r[2] or 1e9)),round(r[1])])
     best={}
     for w in ws:
         if w['k'] not in best or best[w['k']]['r']<w['r']: best[w['k']]=w
+    bi={}
+    for q in ic:
+        if q[0] not in bi or bi[q[0]][1]<q[1]: bi[q[0]]=q
     # Radarbaender der Feuerleitung (tb) und der Suche (sb), wichtig fuer Anti-Radar-Raketen
     tb,sb=set(),set(); tg=next((q for q in glob.glob(DM+'/aces.vromfs.bin_u/gamedata/units/tankmodels/*.blkx') if os.path.basename(q)[:-5].lower()==u.lower()),None)
     for s in re.findall(r'"blk": "gamedata/(sensors/[^"]+)\.blk"',open(tg).read(),re.I) if tg else []:
@@ -56,7 +82,14 @@ for u,v in specs.items():
         for k,q in (json.load(open(sg)).get('transivers') or {}).items():
             bd=find(q,'band'); bd=bd if isinstance(bd,list) else [bd]
             (sb if k=='search' else tb).update(z for z in bd if isinstance(z,int) and z>0)
-    aa[u.lower()]=dict(n=(names.get(u.lower()+'_1') or names.get(u.lower()+'_0') or u).replace('\u200b',''),t=v['unit_type'],w=list(best.values()),tb=sorted(tb),sb=sorted(sb))
+    # i: Abfangen anfliegender Munition [Art, Reichweite, Schutzradius um die Einheit]
+    aa[u.lower()]=dict(n=(names.get(u.lower()+'_1') or names.get(u.lower()+'_0') or u).replace('\u200b',''),t=v['unit_type'],w=list(best.values()),tb=sorted(tb),sb=sorted(sb),i=list(bi.values()))
+if '--nur-aa' in sys.argv: # nur die Luftabwehr neu bauen, Karten bleiben
+    f=OUT+'/data/maps.json';J=json.load(open(f))
+    for k in J['aa']:
+        if json.dumps(J['aa'][k]['w'])!=json.dumps(aa[k]['w']): print(k,J['aa'][k]['w'],'->',aa[k]['w'])
+        J['aa'][k]=aa[k]
+    json.dump(J,open(f,'w'),separators=(',',':'),ensure_ascii=False); sys.exit()
 clean=lambda u:re.sub('[\u2400-\u25ff\ue000-\uf8ff\u200b]','',names.get(u+'_1') or names.get(u+'_0') or u).strip()
 kinds=[('airfield_main','main'),('airfield','airfield'),('fuel_storage','fuel'),('ammo_storage','ammo'),('short_sam','sam_s'),('long_sam','sam_l'),('longrange_radar_place',None),('longrange_radar','ewr'),('sam_cover','cover'),('spaa_cover','spaa'),('strongpoint','strong'),('coastal','coast'),('aircraftcarrier','ship'),('destroyer','ship'),('frigate','ship'),('mlrs','mlrs'),('tactical_missile','tbm'),('base','base')]
 def spread(us):

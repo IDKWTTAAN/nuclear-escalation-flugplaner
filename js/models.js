@@ -126,13 +126,16 @@ export function paintOf(u,p,nat,k){const s=u.toLowerCase(),att=p.c!=='Jäger';
   if(nat==='ussr'||/^(su|mig)/.test(k))return/su25|su24|mig27|su17|yak38/.test(k)||att&&k!=='su34'?'green':'blue';
   if(/f105|f111|a7|f4$/.test(k))return'sea_asia';if(k==='a10')return'grey';if(/jaguar|tornado|harrier|av8b|hunter|hawk|alphajet|amx|g91|iar93/.test(k))return nat==='britain'?'nato':'green';return'grey'}
 const texs={};
-function camo(name,seed){const key=name+seed%4;if(texs[key])return texs[key];const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),L=PAL[name];let r=seed%4*977+HASH(name)%5000+1;const R=()=>(r=(r*16807)%2147483647)/2147483647;
+export function camo(name,seed){const key=name+seed%4;if(texs[key])return texs[key];const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d'),L=PAL[name];g.scale(2,2);let r=seed%4*977+HASH(name)%5000+1;const R=()=>(r=(r*16807)%2147483647)/2147483647;
   g.fillStyle=L[0];g.fillRect(0,0,512,512);const cols=[L[1],...(L.slice(3))],hard=name==='splinter';
   const n=name==='silver'?0:name==='dark'?5:L.length>3?26:12;
   for(let i=0;i<n;i++){g.fillStyle=cols[i%cols.length];g.beginPath();const x=R()*512,y=R()*512,q=30+R()*62,m=hard?4:11;for(let a=0;a<m;a++){const t=a/m*6.283,d=q*(hard?.5+R()*1.1:.6+R()*.7),X=x+Math.cos(t)*d*1.4,Y=y+Math.sin(t)*d;a?g.lineTo(X,Y):g.moveTo(X,Y)}g.closePath();g.fill();if(!hard){g.lineJoin='round';g.lineWidth=12;g.strokeStyle=g.fillStyle;g.stroke()}}
   g.strokeStyle='rgba(20,26,30,.22)';g.lineWidth=1;for(let i=1;i<16;i++){g.beginPath();g.moveTo(0,i*32+.5);g.lineTo(512,i*32+.5);g.stroke()}for(const x of[60,130,200,312,382,452]){g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,512);g.stroke()}
   if(name==='silver')for(let i=0;i<40;i++){g.fillStyle=`rgba(${R()>.5?255:60},${R()>.5?255:66},70,.05)`;g.fillRect(Math.floor(R()*8)*64,Math.floor(R()*16)*32,64,32)}
   for(let i=0;i<60;i++){g.fillStyle=`rgba(20,24,26,${.02+R()*.05})`;g.fillRect(R()*512,R()*512,2+R()*8,20+R()*70)}
+  /* Bleche, Nieten, Wartungsklappen */
+  g.lineWidth=.5;g.strokeStyle='rgba(16,20,24,.28)';for(let i=0;i<46;i++){const x=Math.floor(R()*30)*17,y=Math.floor(R()*32)*16;g.strokeRect(x+.25,y+.25,8+Math.floor(R()*3)*8,6+Math.floor(R()*2)*8)}
+  g.fillStyle='rgba(12,16,20,.22)';for(let i=1;i<16;i++)for(let x=2;x<512;x+=5)g.fillRect(x,i*32-2.4,.7,.7);for(const x of[60,130,200,312,382,452])for(let y=2;y<512;y+=5)g.fillRect(x-2.4,y,.7,.7);
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return texs[key]=t}
 const mats={};
 const std=(k,o)=>mats[k]||=new T.MeshStandardMaterial(o);
@@ -158,9 +161,9 @@ class Bag{constructor(){this.g={}}
       for(let j=0;j<3;j++){const k=[0,1,2].map(q=>Math.round(p[o+j*3+q]*500)).join();(m.get(k)||m.set(k,[]).get(k)).push(i)}}
     for(let i=0;i<n;i++)for(let j=0;j<3;j++){const o=i*9+j*3,k=[0,1,2].map(q=>Math.round(p[o+q]*500)).join(),f=fn[i];let x=0,y=0,z=0;for(const t of m.get(k)){const g=fn[t];if(g[0]*f[0]+g[1]*f[1]+g[2]*f[2]>crease){x+=g[0]*g[3];y+=g[1]*g[3];z+=g[2]*g[3]}}const l=Math.hypot(x,y,z)||1;N[o]=x/l;N[o+1]=y/l;N[o+2]=z/l}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));const q=new T.Mesh(g,mat);q.castShadow=slot!=='glass';q.receiveShadow=slot!=='glass';return q}}
-const SEG=28,FH=.9;
+const SEG=48,FH=.9;
 /* Rumpf aus Querschnitten, dazwischen weich verlaufend */
-function dense(s){const o=[],E=q=>q[4]||2,Y=q=>q[3]||0;for(let i=0;i<s.length-1;i++){const a=s[i],b=s[i+1],p=s[i-1]||a,n=s[i+2]||b,k=Math.max(2,Math.ceil((b[0]-a[0])/.022));
+function dense(s){const o=[],E=q=>q[4]||2,Y=q=>q[3]||0;for(let i=0;i<s.length-1;i++){const a=s[i],b=s[i+1],p=s[i-1]||a,n=s[i+2]||b,k=Math.max(2,Math.ceil((b[0]-a[0])/.012));
     const h=(f,t)=>{const d=b[0]-a[0],ma=(f(b)-f(p))/((b[0]-p[0])||1)*d,mb=(f(n)-f(a))/((n[0]-a[0])||1)*d,lo=Math.min(f(a),f(b)),hi=Math.max(f(a),f(b)),v=(2*t**3-3*t*t+1)*f(a)+(t**3-2*t*t+t)*ma+(-2*t**3+3*t*t)*f(b)+(t**3-t*t)*mb;return Math.min(hi+(hi-lo)*.12,Math.max(lo-(hi-lo)*.05,v))};
     for(let j=0;j<k;j++){const t=j/k;o.push([a[0]+(b[0]-a[0])*t,Math.max(.0008,h(q=>q[1],t)),Math.max(.0008,h(q=>q[2],t)),h(Y,t),E(a)+(E(b)-E(a))*t])}}const z=s[s.length-1];o.push([z[0],z[1],z[2],Y(z),E(z)]);return o}
 function loft(B,L,st,{x=0,rad=0,front='dark',back='skin',slot='skin',belly='belly',mirror=0,xs=null}={}){const S=dense(st),uv=(X,t)=>[X/L+.5,t];
@@ -170,7 +173,7 @@ function loft(B,L,st,{x=0,rad=0,front='dark',back='skin',slot='skin',belly='bell
     const f=ring[0];if(front==='open'||front==='dark'&&S[0][1]>.008){/* Einlauf: Lippe nach innen, dann dunkel */const cx=sg*x*L,cy=S[0][3]*L,inn=(z,q)=>f.map(v=>[cx+(v[0]-cx)*q,cy+(v[1]-cy)*q,v[2]+z]),r1=inn(-.004*L,.86),r2=inn(-.05*L,.72);for(let j=0;j<SEG;j++){const k=(j+1)%SEG,z=[.5,.5];B.quad(slot,f[j],f[k],r1[k],r1[j],z,z,z,z);B.quad('dark',r1[j],r1[k],r2[k],r2[j],z,z,z,z)}cap(r2,0,'dark',1)}else cap(f,0,rad?'radome':slot,1);
     cap(ring[ring.length-1],0,back,0)}}
 /* Tragflaeche aus Schnitten, gewoelbtes Profil. flip: senkrecht (Seitenleitwerk) */
-function surf(B,L,hs,sec,{th=.045,fin=null,both=1}={}){const PR=[[0,0],[.06,.55],[.25,.95],[.5,1],[.78,.5],[1,.04]];
+function surf(B,L,hs,sec,{th=.045,fin=null,both=1}={}){const PR=[[0,0],[.012,.24],[.04,.46],[.1,.7],[.2,.9],[.35,1],[.5,.97],[.66,.74],[.82,.42],[1,.04]];
   for(const sg of both?[1,-1]:[1]){const P=sec.map(s=>{const ch=(s[2]-s[1])*L,t=th*Math.max(.35,Math.min(1,ch/(L*.25)))*Math.min(ch,L*.22);return PR.map(([c,q])=>{const z=(.5-(s[1]+(s[2]-s[1])*c))*L;if(fin){const h=s[0]*L*FH,w=q*t*.5,ca=Math.cos(fin.c||0),sa=Math.sin(fin.c||0),bx=(fin.xs?fin.x*hs:fin.x*L)+h*sa,by=fin.y*L+h*ca;return[[sg*(bx+w*ca),by-w*sa,z],[sg*(bx-w*ca),by+w*sa,z]]}const X=s[0]*hs*sg,Y=(s[3]||0)*L;return[[X,Y+q*t*.55,z],[X,Y-q*t*.4,z]]})});
     const U=p=>fin?[(p[1]/L)*.9+.5+(p[0]>0?.13:0),.5-p[2]/L]:[p[0]/L+.5,.5-p[2]/L];
     const Q=(sl,a,b,c,d,rev)=>rev?B.quad(sl,a,d,c,b,U(a),U(d),U(c),U(b)):B.quad(sl,a,b,c,d,U(a),U(b),U(c),U(d));
@@ -181,7 +184,7 @@ function surf(B,L,hs,sec,{th=.045,fin=null,both=1}={}){const PR=[[0,0],[.06,.55]
 const at=(st,t,i)=>{for(let k=0;k<st.length-1;k++)if(t<=st[k+1][0]){const a=st[k],b=st[k+1],q=Math.max(0,(t-a[0])/(b[0]-a[0]));return(a[i]||0)+((b[i]||0)-(a[i]||0))*q}return st[st.length-1][i]||0};
 const wingAt=(sec,x)=>{for(let k=0;k<sec.length-1;k++)if(x<=sec[k+1][0]){const a=sec[k],b=sec[k+1],q=Math.max(0,(x-a[0])/((b[0]-a[0])||1));return[1,2,3].map(i=>(a[i]||0)+((b[i]||0)-(a[i]||0))*q)}return sec[sec.length-1].slice(1)};
 const box=(B,sl,x0,x1,y0,y1,z0,z1)=>{const V=(a,b,c)=>[a?x1:x0,b?y1:y0,c?z1:z0],z=[.5,.5],F=(a,b,c,d)=>B.quad(sl,V(...a),V(...b),V(...c),V(...d),z,z,z,z);F([0,0,1],[1,0,1],[1,1,1],[0,1,1]);F([1,0,0],[0,0,0],[0,1,0],[1,1,0]);F([0,1,1],[1,1,1],[1,1,0],[0,1,0]);F([0,0,0],[1,0,0],[1,0,1],[0,0,1]);F([1,0,1],[1,0,0],[1,1,0],[1,1,1]);F([0,0,0],[0,0,1],[0,1,1],[0,1,0])};
-function wheel(B,x,y,z,r,w){const n=20,q=[.5,.5];for(let i=0;i<n;i++){const a=i/n*6.283,b=(i+1)/n*6.283,P=(t,s,k)=>[x+s*w/2,y+Math.cos(t)*r*k,z+Math.sin(t)*r*k];B.quad('dark',P(a,-1,1),P(b,-1,1),P(b,1,1),P(a,1,1),q,q,q,q);for(const s of[-1,1])for(const[o,i_,sl]of[[1,.55,'dark'],[.55,0,'gear']]){const v=[P(a,s,o),P(b,s,o),P(b,s,i_),P(a,s,i_)];s>0?B.quad(sl,v[0],v[1],v[2],v[3],q,q,q,q):B.quad(sl,v[0],v[3],v[2],v[1],q,q,q,q)}}}
+function wheel(B,x,y,z,r,w){const n=32,q=[.5,.5];for(let i=0;i<n;i++){const a=i/n*6.283,b=(i+1)/n*6.283,P=(t,s,k)=>[x+s*w/2,y+Math.cos(t)*r*k,z+Math.sin(t)*r*k];B.quad('dark',P(a,-1,1),P(b,-1,1),P(b,1,1),P(a,1,1),q,q,q,q);for(const s of[-1,1])for(const[o,i_,sl]of[[1,.55,'dark'],[.55,0,'gear']]){const v=[P(a,s,o),P(b,s,o),P(b,s,i_),P(a,s,i_)];s>0?B.quad(sl,v[0],v[1],v[2],v[3],q,q,q,q):B.quad(sl,v[0],v[3],v[2],v[1],q,q,q,q)}}}
 /* Rakete oder Bombe unter einem Traeger */
 function store(B,L,x,y,z,len,r,kind){const t0=.5-(z+len/2)/L,d=len/L,R=r/L,sl=kind==='bomb'?'bomb':'store',o={x:x/L,slot:sl,belly:sl,back:'dark',front:'skin'};
   const st=kind==='bomb'?[[0,.0006,.0006],[.12,.6,.6],[.35,1,1],[.65,1,1],[.95,.35,.35]]:kind==='tank'?[[0,.0006,.0006],[.18,.7,.7],[.4,1,1],[.65,.95,.95],[1,.05,.05]]:[[0,.0006,.0006],[.08,.8,.8],[.15,1,1],[.95,1,1],[1,.8,.8]];

@@ -160,7 +160,7 @@ function gauges(s,q){if(!s||s.valid===false){live.g=null;live.fu=[];return}const
   live.g={f,f0:v('Mfuel0, kg'),rate,min:rate>1?f/rate:null,ny:v('Ny'),aoa:v('AoA, deg'),m:v('M'),ias:v('IAS, km/h'),tas:v('TAS, km/h'),vy:v('Vy, m/s'),gear:v('gear, %'),flaps:v('flaps, %'),brake:v('airbrake, %'),eng,fire:q?Object.keys(q).filter(k=>/^weapon\d/.test(k)&&q[k]>.5).length:0};
   live.gmax=Math.max(live.gmax||0,live.g.ny||0);
   if(!live.pos||live.g.min==null)return;const home=homeField();live.home=home;if(home&&live.g.tas>300){const need=home.d/1000/live.g.tas*60;if(live.g.min<need*1.35+1.5)say('fuel',`Treibstoff knapp: ${Math.floor(live.g.min)} min. Heim zu ${oname(home.o)}, ${clockT(home.o.x,home.o.z)} Uhr, ${km(home.d)}.`,{prio:2,gap:60})}}
-function homeField(){if(!live.pos||live.map!==S.map)return null;return objs().filter(o=>o.t===cfg().team&&(o.k==='airfield'||o.k==='main')).map(o=>({o,d:Math.hypot(o.x-live.pos[0],o.z-live.pos[1])})).sort((a,b)=>a.d-b.d)[0]||null}
+function homeField(){if(!live.pos||live.map!==S.map)return null;const cv=P[S.p]?.cv?live.o.filter(q=>!q.foe&&/carrier/i.test(q.icon||'')).map(q=>({...(objs().find(o=>o.t===cfg().team&&o.c==='aircraftcarrier')||{k:'airfield'}),x:q.x,z:q.z})):[];return objs().filter(o=>o.t===cfg().team&&(o.k==='airfield'||o.k==='main')).concat(cv).map(o=>({o,d:Math.hypot(o.x-live.pos[0],o.z-live.pos[1])})).sort((a,b)=>a.d-b.d)[0]||null}
 
 /* ---------- Abfrage ---------- */
 async function get(u){const r=await fetch(API+u,{cache:'no-store',signal:AbortSignal.timeout(20000)}),t=await r.text();return t?JSON.parse(t):null}
