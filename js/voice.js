@@ -23,7 +23,7 @@ function phrase(mode,key,x={}){const c=mode==='codes',p=c?'c_':'v_',K={enter_yel
   else if(x.turn){o.push(p+(x.turn>0?'right':'left'),'s_h'+((Math.round(x.hd/10)*10%360)||360))}else if(x.push)o.push(p+'push');
   return o.filter(q=>VO[q])}
 const vox={set:null,buf:{},end:0,prio:0,src:[],load:null};
-function voxLoad(){return vox.load||=fetch('sounds/voice.json'+VER).then(r=>r.ok?r.json():{}).then(async m=>{const F=[...new Set(Object.values(m).map(q=>q[0]))],B={};await Promise.all(F.map(async f=>{const r=await fetch('sounds/'+encodeURIComponent(f)+VER);if(r.ok)B[f]=await snd.ac.decodeAudioData(await r.arrayBuffer())}));for(const k in m)if(B[m[k][0]])vox.buf[k]=[B[m[k][0]],m[k][1],m[k][2]]}).catch(e=>console.warn('Ansagen:',e))}
+function voxLoad(){try{speechSynthesis.getVoices()}catch(e){}return vox.load||=fetch('sounds/voice.json'+VER).then(r=>r.ok?r.json():{}).then(async m=>{const F=[...new Set(Object.values(m).map(q=>q[0]))],B={};await Promise.all(F.map(async f=>{const r=await fetch('sounds/'+encodeURIComponent(f)+VER);if(r.ok)B[f]=await snd.ac.decodeAudioData(await r.arrayBuffer())}));for(const k in m)if(B[m[k][0]])vox.buf[k]=[B[m[k][0]],m[k][1],m[k][2]]}).catch(e=>console.warn('Ansagen:',e))}
 function speak(ids,prio=1,key0='ahead_red'){const a=snd.ac;if(!a||!ids.length)return;const now=a.currentTime;if(now<vox.end&&prio<=vox.prio)return;
   for(const s of vox.src)try{s.stop()}catch(e){}vox.src=[];try{speechSynthesis.cancel()}catch(e){}vox.prio=prio;
   if(ids.every(i=>vox.buf[i])){const g=a.createGain();g.gain.value=Math.min(1.5,snd.vol*1.5);g.connect(a.destination);let t=now+.03;for(const i of ids){const [b,s,e]=vox.buf[i],n=a.createBufferSource();n.buffer=b;n.connect(g);n.start(t,s,e-s);vox.src.push(n);t+=e-s+.05}vox.end=t;return}

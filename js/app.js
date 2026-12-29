@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=21';
+const VER='?v=22';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString(_t('de-DE',"en-GB"),{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -129,7 +129,7 @@ let cfgOpen=0;async function needZones(){if(zones||busy||!loaded[S.map])return;c
 function drawBar(){const reset=()=>{S.oi=null;S.force=null;S.dead=[];S.spots=[];S.spawn=null;zones=null;adv=null;closeTip()},side=sideList()[S.side].n;
   const tg=(t,on,fn,c)=>el('button',{type:'button',class:'tgl','aria-pressed':String(!!on),on:{click:fn}},el('i',{style:`background:${c}`}),t);
   $('#mapbar').replaceChildren(tg('Route',S.rt,()=>{S.rt=S.rt?0:1;$('#profile').hidden=!S.rt;drawBar();setTimeout(resize);draw()},'var(--am)'),tg(_t('Zonen',"Zones"),S.zone,()=>{S.zone=S.zone?0:1;save();drawBar();draw();needZones()},'linear-gradient(90deg,#4fbf67 33%,#f2cf3f 33% 66%,#ef5a3c 66%)'),
-    el('button',{type:'button',class:'mchip','aria-expanded':String(!!cfgOpen),'aria-controls':'mission',on:{click:()=>{cfgOpen=cfgOpen?0:1;drawBar()}}},el('b',{},D.maps[S.map].n),el('span',{},`${side}, ${S.foe==='west'?'NATO-SAMs':_t('Ost-SAMs',"Eastern SAMs")}, BR ${eraBR(S.era)}, ${PH[S.phase]}`),el('span',{class:'car','aria-hidden':'true'},'▾')));
+    el('button',{type:'button',class:'mchip','aria-expanded':String(!!cfgOpen),'aria-controls':'mission',on:{click:()=>{cfgOpen=cfgOpen?0:1;drawBar();if(cfgOpen)(async()=>{for(const k in D.maps)if(!loaded[k])await needMap(k).catch(()=>{})})()}}},el('b',{},D.maps[S.map].n),el('span',{},`${side}, ${S.foe==='west'?'NATO-SAMs':_t('Ost-SAMs',"Eastern SAMs")}, BR ${eraBR(S.era)}, ${PH[S.phase]}`),el('span',{class:'car','aria-hidden':'true'},'▾')));
   const m=$('#mission');m.hidden=!cfgOpen;if(cfgOpen)m.replaceChildren(
     sel(_t('Karte',"Map"),S.map,Object.entries(D.maps).map(([k,m])=>[k,m.n]),v=>{S.map=v;reset();view=null;refresh()}),
     sel(_t('Mein Hauptflugfeld liegt im',"My main airfield is in the"),S.side,sideList().map((s,i)=>[i,s.n]),v=>{S.side=+v;reset();refresh()}),
@@ -236,7 +236,7 @@ function famWhy(q,o,w){const sp=o.sp?.[S.era]||0,d=km(q.d),site=o.k==='sam_s'||o
     case'bom':return(w.k==='drag'?_t('Auf Baumhöhe drüber, Bremsschirm.',"Overfly at treetop height, drag chute."):w.k==='cluster'?_t('Tief drüber, deckt viel Fläche.',"Overfly low, covers a wide area."):_t('Du musst dafür auf 500 m hoch.',"You have to climb to 500 m for it."))+(site&&sp?sp<=120?_t(' Die Stellung steht eng, eine Reihe trifft mehrere.'," The site is tightly packed, one stick hits several."):sp<=140?_t(' Ziel auf das Radar, die Werfer stehen etwas abseits.'," Aim for the radar, the launchers stand a little apart."):_t(` Die Werfer stehen rund ${Math.round(sp/10)*10} m vom Radar weg, du triffst nur einen Teil.`,` The launchers stand about ${Math.round(sp/10)*10} m from the radar, you will only hit some.`):'');
     case'agm':return _t(`Ab ${d}, aber vor dem Schuss aufschalten und Lock halten.`,`From ${d}, but you must lock before firing and hold it.`);
     default:return _t('Bis zum Einschlag führen, unter Beschuss kaum machbar.',"Guide it to impact, barely possible under fire.")}}
-const TABS={auftrag:_t('Auftrag',"Briefing"),plan:_t('Flugplan',"Flight plan"),ziele:_t('Ziele',"Targets"),zonen:_t('Zonen',"Zones"),live:'Live'};
+const TABS={auftrag:_t('Auftrag',"Briefing"),plan:_t('Flugplan',"Steps"),ziele:_t('Ziele',"Targets"),zonen:_t('Zonen',"Zones"),live:'Live'};
 function rightTab(t){S.tab=t;drawRight();$('#right').scrollTop=0;if(t==='zonen')needZones()}
 function shell(kids){const warn=live.on&&(live.ask||live.open.length);$('#right').replaceChildren(el('div',{class:'rtabs',role:'tablist'},Object.entries(TABS).map(([k,t])=>el('button',{type:'button',role:'tab','aria-selected':String(S.tab===k),class:k==='live'&&warn?'dot':'',on:{click:()=>rightTab(k)}},t))),...kids.filter(Boolean));liveBox()}
 function drawRight(){if(!S.p||!D.maps[S.map])return;if(S.tab==='live')return shell([liveSec()||el('div',{class:'sec'},el('h3',{},_t('Live aus dem Spiel',"Live from the game")),el('p',{},_t('Verbinde das laufende Spiel. Flugzeug, Karte und Position stellen sich dann von selbst ein, und du wirst vor gefährlichen Zonen gewarnt.',"Connect the running game. Aircraft, map and position then set themselves, and you get warnings about dangerous zones.")),el('button',{class:'btn pri',type:'button',style:'margin-top:12px',on:{click:()=>liveOn(1)}},_t('Live verbinden',"Connect live")))]);
@@ -405,6 +405,8 @@ pc.addEventListener('pointermove',e=>{const r=routes[S.mode];if(!r)return;const 
   const h=decodeURIComponent(hs).split('/');drawLayers();
   if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;if(FAM[h[7]])S.force=h[7];M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');refresh();if(wantLive)liveOn(1)}
   else{show('tree');if(wantLive)liveOn(1)}
-  $('#livebtn').addEventListener('click',()=>liveOn(live.on?0:1))
+  $('#livebtn').addEventListener('click',()=>liveOn(live.on?0:1));
+  /* Karte schon laden, waehrend man noch das Flugzeug sucht */
+  setTimeout(()=>needMap(S.map).catch(()=>{}),150)
   document.fonts?.ready.then(draw)
 }catch(e){console.error(e);$('#treeinfo').textContent=_t('Die Daten konnten nicht geladen werden (',"The data could not be loaded (")+e.message+_t('). Lade die Seite neu. Lokal geöffnet braucht sie einen kleinen Webserver, zum Beispiel: python -m http.server',"). Reload the page. Opened locally it needs a small web server, for example: python -m http.server");}})();
