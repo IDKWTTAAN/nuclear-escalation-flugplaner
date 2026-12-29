@@ -149,7 +149,7 @@ function material(slot,pal,seed){const L=PAL[pal],met=pal==='silver';
     case'store':return std('store',{color:'#c9cdca',roughness:.5,metalness:.1});
     case'bomb':return std('bomb',{color:'#59634a',roughness:.7,metalness:.1});
     case'seat':return std('seat',{color:'#2a2f33',roughness:.9});
-    case'glass':return mats.glass||=new T.MeshPhysicalMaterial({color:'#2b3f4a',roughness:.06,metalness:.1,transparent:true,opacity:.62,clearcoat:1,clearcoatRoughness:.05})}}
+    case'glass':return mats.glass||=new T.MeshStandardMaterial({color:'#2b3f4a',roughness:.05,metalness:.25,transparent:true,opacity:.62})}}
 
 /* ---------- Geometrie ---------- */
 class Bag{constructor(){this.g={}}
