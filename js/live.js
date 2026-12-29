@@ -22,7 +22,7 @@ const turnT=(d,h)=>_t(` ${d>0?'Rechts':'Links'} auf Kurs ${HD(Math.round(h/10)*1
 function alive(me){const L=live.life||={on:0,x:0,z:0,t:0,gone:0},now=Date.now(),tas=live.tas||0;if(!me){if(L.on&&++L.gone>2)died();return null}L.gone=0;
   const dt=Math.max(.4,(now-L.t)/1e3),d=Math.hypot(me.x-L.x,me.z-L.z);if(L.on&&L.t&&d>Math.max(1200,Math.max(tas,300)/3.6*dt*2.5+400))died();
   L.x=me.x;L.z=me.z;L.t=now;if(tas>60)live.tas0=tas;if(!L.on&&tas>30){L.on=1;L.since=now;live.near={};live.nearOn=0}return L.on?me:null}
-function died(){const L={...live.life};live.life.on=0;live.hist=live.hist.map(q=>({...q,me:null}));Object.assign(live,{here:null,path:null,look:null,agl:null,mv:null,hd:null,nose:null,near:{},nearOn:0,msg:null,from:null,g:null,fu:[],gmax:0});Object.assign(gd,{lv:null,L:[],ev:null,evn:0,adv:null});hud();fell(L)}
+function died(){const L={...live.life,low:live.agl!=null&&live.agl<220};live.life.on=0;live.hist=live.hist.map(q=>({...q,me:null}));Object.assign(live,{here:null,path:null,look:null,agl:null,mv:null,hd:null,nose:null,near:{},nearOn:0,msg:null,from:null,g:null,fu:[],gmax:0});Object.assign(gd,{lv:null,L:[],ev:null,evn:0,adv:null});hud();fell(L)}
 function liveIn(o,i){
   if(!i||i.valid===false||!Array.isArray(o)||!Array.isArray(i.map_min)||!Array.isArray(i.map_max)||![...i.map_min,...i.map_max].every(num)){live.o=[];live.pos=null;live.wait=1;return}
   live.wait=0;const [x0,z0]=i.map_min,[x1,z1]=i.map_max,wx=x=>x0+x*(x1-x0),wz=y=>z1-y*(z1-z0);if(!(x1>x0&&z1>z0))return;live.half=(x1-x0)/2;
@@ -31,7 +31,7 @@ function liveIn(o,i){
   const me=alive(live.o.find(q=>q.me));live.pos=me?[me.x,me.z]:null;if(!me)live.o=live.o.filter(q=>!q.me);if(me&&(me.dx||me.dy))live.nose=live.hd=Math.atan2(me.dx,-me.dy);{const M=motion();if(M&&M.v>=60)live.hd=M.hd}
   const now=Date.now(),R=6;live.hist.push({t:live.t0||now,me:live.pos,fr:live.o.filter(q=>q.type==='aircraft'&&!q.foe).map(q=>[q.x,q.z]),rd:live.o.filter(q=>q.foe&&(q.icon==='Radar'||q.icon==='SAM')).map(q=>[q.x,q.z,q.icon])});while(live.hist.length&&now-live.hist[0].t>HOLD)live.hist.shift();
   if(live.follow&&live.pos&&view&&live.map===S.map){view.x=live.pos[0];view.z=live.pos[1]}
-  live.pq=live.o.find(q=>q.type==='point_of_interest')||null;live.o=live.o.filter(q=>q.type!=='point_of_interest');if(detect())return;fields();liveSpots();pingIn();draw()}
+  live.pq=live.o.find(q=>q.type==='point_of_interest')||null;live.o=live.o.filter(q=>q.type!=='point_of_interest');if(detect())return;fields();liveSpots();pingIn();flightsIn();draw()}
 /* Der eigene Punkt von der Spielkarte (Mitteltaste). Es gibt immer nur einen, tot verschwindet er kurz.
    Liegt er an einem Gegnerziel, wird das zum Auftrag, sonst entsteht dort ein eigenes Ziel. An eigenen Plaetzen ist er nur Wegpunkt */
 function pingIn(){const q=live.pq,p=live.poi;if(!live.map||live.map!==S.map||!S.p||!loaded[S.map])return;
@@ -266,7 +266,7 @@ function liveBox(){const b=$('#live');if(!b||held&&Date.now()-held<5e3)return;co
   const kids=[el('h3',{},_t('Live aus dem Spiel',"Live from the game"))];
   if(!K)kids.push(...help());else{
     kids.push(el('p',{},live.wait?_t('Verbunden. Warte, bis du im Flugzeug sitzt.',"Connected. Waiting until you are in an aircraft."):live.map?_t(`Verbunden, ${D.maps[live.map].n}.`,`Connected, ${D.maps[live.map].n}.`):_t('Verbunden, aber das ist keine der vier Nuclear-Escalation-Karten.',"Connected, but this is not one of the four Nuclear Escalation maps.")),
-      fellBox(),
+      fellBox(),live.map?flAsk():null,
       el('div',{class:'warnm'},el('b',{},_t('Warnungen','Warnings')),el('div',{class:'seg'},MODES.map(([k,n])=>el('button',{type:'button','aria-pressed':String(live.mode===k),on:{click:()=>setMode(k)}},n))),el('p',{class:'mu'},MODES.find(q=>q[0]===live.mode)[2],/voice|codes/.test(live.mode)?el('span',{},' ',_t('Stimme: ','Voice: '),el('a',{href:'https://elevenlabs.io',target:'_blank',rel:'noopener'},'elevenlabs.io')):null,live.mode==='codes'?el('details',{open:!!live.gl,on:{toggle:e=>{live.gl=e.target.open}}},el('summary',{},_t('Was heißt was?','What do they mean?')),el('ul',{class:'tl kl gl'},GLOS.map(([a,b])=>el('li',{},el('b',{},a),el('span',{},b))))):null)),
       el('div',{class:'cks'},
         chk(_t('Karte folgt mir',"Map follows me"),live.follow,v=>{live.follow=v;lsave();draw()}),chk(_t('Punkt im Spiel (Mitteltaste) wählt das Ziel',"In-game point (middle mouse) picks the target"),live.ping,v=>{live.ping=v;live.poi=null;lsave()}),me?chk(_t('Route ab meiner Position',"Route from my position"),S.here,v=>{S.here=v;live.from=live.pos;refresh(1)}):null,

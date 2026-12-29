@@ -24,7 +24,7 @@ function learnDel(p){const L=learned(),i=L.indexOf(p);if(i>=0)L.splice(i,1);lear
 /* Das Kampfprotokoll nennt den Schuetzen: '"I-HAWK" launcher shot down Name (F-16C)'. Kommt nichts, war es ein Absturz oder ein Abbruch */
 function fell(L){if(live.map!==S.map||!S.p||Date.now()-(L.since||0)<15e3)return;const now=Date.now(),t=cfg().team;
   if((live.tas0||0)<350&&objs().some(o=>o.t===t&&(o.k==='airfield'||o.k==='main')&&Math.hypot(o.x-L.x,o.z-L.z)<4000))return;
-  const f=live.fell={x:L.x,z:L.z,t:now,p:null,ask:0,key:learnKey()};setTimeout(()=>judge(f,0),2500)}
+  const f=live.fell={x:L.x,z:L.z,t:now,p:null,ask:0,key:learnKey(),low:L.low};setTimeout(()=>judge(f,0),2500)}
 function killer(f){const me=live.me,N=P[live.type],pl=N?[N.n,N.n0].filter(Boolean):[];
   for(const q of live.raw.slice().reverse()){if(!q.at||q.at<f.t-9000)break;const m=String(q.msg||'').replace(/\u200b/g,'').replace(/\t/g,' ').trim();if(q.id<=(live.fellId||0))continue;
     /* Opfer steht am Ende: Name (Flugzeug) */
@@ -41,14 +41,14 @@ function judge(f,n){if(live.fell!==f||!live.on)return;const k=killer(f);
     /* Stand sie als zerstoert auf der Karte, war das falsch oder sie ist wieder da */
     if(s&&S.dead.includes(s.i)&&!live.dead[s.i]?.af)revive(s.i,0)}
   remember(f,{c:k.c,by:s?oname(s.o):k.by,sx:s?Math.round(s.o.x):null,sz:s?Math.round(s.o.z):null})}
-function remember(f,q){f.p=learnAdd({x:f.x,z:f.z,at:Date.now(),...q});f.ask=0;liveSig='';refresh(1);liveBox()}
+function remember(f,q){flOwnLost(f,f.low);f.p=learnAdd({x:f.x,z:f.z,at:Date.now(),...q});f.ask=0;liveSig='';refresh(1);liveBox()}
 const learnTxt=p=>{const w=p.by?' '+_t('durch','by')+' '+p.by:p.c==='air'?' '+_t('durch einen Jäger','by a fighter'):'';return p.c==='spot'?_t(`Flugabwehr stand hier in ${p.n} Gefecht${p.n>1?'en':''}`,`Air defence stood here in ${p.n} match${p.n>1?'es':''}`):_t(`${p.n>1?p.n+'× abgeschossen':'Abgeschossen'}${w}`,`Shot down${p.n>1?' '+p.n+'×':''}${w}`)};
 /* Hinweis nach dem Tod */
 function fellBox(){const f=live.fell;if(!f||f.key!==learnKey()||Date.now()-f.t>12*60e3)return null;
   if(f.ask)return el('div',{class:'fell',role:'status'},el('b',{},_t('Hat dich hier jemand abgeschossen?','Did someone shoot you down here?')),el('p',{class:'mu'},_t('Im Kampfprotokoll steht nichts dazu.','The battle log does not say.')),el('div',{class:'seg'},el('button',{type:'button',on:{click:()=>remember(f,{c:'?'})}},_t('Ja, Stelle meiden','Yes, avoid this spot')),el('button',{type:'button',on:{click:()=>{live.fell=null;liveSig='';refresh(1);liveBox()}}},_t('Nein','No'))));
   if(!f.p)return null;return el('div',{class:'fell',role:'status'},el('b',{},_t('Gemerkt: ','Learned: ')+learnTxt(f.p)),el('p',{class:'mu'},_t('Neue Routen machen einen Bogen um diese Stelle.','New routes steer clear of this spot.')),el('button',{type:'button',class:'lnk',on:{click:()=>learnDel(f.p)}},_t('Vergessen','Forget')))}
 /* Liste unter Ziele */
-function learnBox(){const L=learned().filter(p=>p.c!=='spot'||learnW(p)>0).sort((a,b)=>b.at-a.at);return el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Daraus gelernt','Lessons learned')),el('p',{class:'mu'},_t('Solange Live verbunden ist, merkt sich die Seite selbst, wo du abgeschossen wurdest. Routen und Zonen meiden die Stelle dann, auch im nächsten Gefecht.','While live is connected, the site remembers on its own where you were shot down. Routes and zones then avoid the spot, in the next match too.')),
+function learnBox(){const L=learned().filter(p=>p.c!=='spot'||learnW(p)>0).sort((a,b)=>b.at-a.at);return el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Aus Abschüssen gelernt','Learned from being shot down')),el('p',{class:'mu'},_t('Solange Live verbunden ist, merkt sich die Seite selbst, wo du abgeschossen wurdest. Routen und Zonen meiden die Stelle dann, auch im nächsten Gefecht.','While live is connected, the site remembers on its own where you were shot down. Routes and zones then avoid the spot, in the next match too.')),
   L.length?el('ul',{class:'tl kl'},L.slice(0,12).map(p=>el('li',{},el('span',{},learnTxt(p),learnW(p)?'':' '+_t('(zählt nicht, Stellung ist zerstört)','(ignored, site is destroyed)')),el('button',{type:'button',class:'x','aria-label':_t('Vergessen','Forget'),on:{click:()=>learnDel(p)}},'×')))):null,
   el('div',{class:'seg',style:'margin-top:10px'},el('button',{type:'button','aria-pressed':String(pinMode),on:{click:()=>{setPin(!pinMode);if(pinMode)tab('map')}}},_t('Abschuss eintragen',"Mark where I was shot down")),L.length>1?el('button',{type:'button',on:{click:()=>{if(confirm(_t('Alles für diese Karte vergessen?','Forget everything for this map?'))){delete LRN[learnKey()];learnSave();refresh(1)}}}},_t('Alle vergessen','Forget all')):null))}
 

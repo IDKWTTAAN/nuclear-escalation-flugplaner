@@ -102,9 +102,9 @@ class Engine{
     if(st.avoid){const F=this.field({...st,avoid:null}),m=F.m,tot=F.tot.map(q=>q.slice()),s=m.def.half*.075,R=Math.ceil(2*s/m.cell);
       for(const p of st.avoid){const ci=Math.floor((p[0]+m.def.half)/m.cell),cj=Math.floor((p[1]+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-p[0])**2+((j+.5)*m.cell-m.def.half-p[1])**2;if(d2<s*s*4){const v=.05*Math.exp(-d2/(2*s*s));for(let l=0;l<3;l++)tot[l][j*N+i]+=v}}}
       return{...F,tot,nets:null}}
-    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.learn,st.dead,st.P,st.mv]);
+    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.learn,st.dead,st.P,st.mv,st.fl]);
     if(this.fk===key)return this.fv;
-    const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st),{sam:sam0,qa,qb,net}=this.samField(st,m,P,T),sam=this.learn(st,m,sam0),tot=[0,1,2].map(()=>new Float32Array(N*N));this.net=net;
+    const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st),{sam:sam0,qa,qb,net}=this.samField(st,m,P,T),sam=this.flown(st,m,this.learn(st,m,sam0),F),tot=[0,1,2].map(()=>new Float32Array(N*N));this.net=net;
     const fa=P.a2a?.8:1;
     for(let c=0;c<N*N;c++){const rg=Math.min(1,m.r[c]/900);
       tot[0][c]=sam[0][c]+F.f[c]*.05*fa+(m.wa[c]?0:.004+.03*rg);
@@ -116,6 +116,23 @@ class Engine{
   learn(st,m,sam){if(!st.learn?.length)return sam;const o=sam.map(a=>a.slice()),s=4500,R=Math.ceil(2.6*s/m.cell);
     for(const [x,z,w] of st.learn){const ci=Math.floor((x+m.def.half)/m.cell),cj=Math.floor((z+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-x)**2+((j+.5)*m.cell-m.def.half-z)**2,v=.17*w*Math.exp(-d2/(2*s*s));if(v>.002)for(let l=0;l<3;l++)o[l][j*N+i]+=v}}
     return o}
+  /* Erfahrung aus allen gezaehlten Fluegen (flights.js, 48x48 Felder). Drei Dinge:
+     Wege der Gegner ersetzen die Schaetzung, je mehr es davon gibt. Wo mehr verloren gehen als im Schnitt der Karte, steigt die Gefahr.
+     Wo viele tief sicher durchkamen, sinkt sie, aber nur im Tiefflug und hoechstens um ein Drittel */
+  flown(st,m,sam,F){const X=this.FL;if(!st.fl||!X||X.id!==st.fl)return sam;const n=48,Q=X.q||=(()=>{const g=X.g,col=i=>g.map(a=>a?a[i]:0),K=[.06,.24,.4,.24,.06],bl=a=>{const t=new Float32Array(n*n),o=new Float32Array(n*n);
+        for(let j=0;j<n;j++)for(let i=0;i<n;i++)for(let d=-2;d<3;d++){const q=i+d;if(q>=0&&q<n)t[j*n+i]+=a[j*n+q]*K[d+2]}for(let j=0;j<n;j++)for(let i=0;i<n;i++)for(let d=-2;d<3;d++){const q=j+d;if(q>=0&&q<n)o[j*n+i]+=t[q*n+i]*K[d+2]}return o},sum=a=>a.reduce((p,v)=>p+v,0),
+        C=[0,1,2,3,4,5,6].map(col),V=[0,1,2,3,4,5,6].map(i=>bl(C[i])),pass=sum(C[0])+sum(C[1])+sum(C[4]),loss=sum(C[2])+sum(C[3])+sum(C[5]),base=(loss+3)/(pass+300),up=[0,1,2].map(()=>new Float32Array(n*n)),dn=new Float32Array(n*n);
+      for(let c=0;c<n*n;c++){const own=V[0][c]+V[1][c];for(let l=0;l<3;l++){const k=V[5][c]+(l?V[3][c]:V[2][c])+.5*(l?V[2][c]:V[3][c]),r=(k+base*14)/(V[4][c]+own+14)/base;up[l][c]=.045*Math.min(3,Math.max(0,r-1.4))}
+        const r=(V[2][c]+.5*V[5][c]+base*14)/(V[0][c]+14)/base;dn[c]=1-.35*Math.max(0,1-r)*V[0][c]/(V[0][c]+12)}
+      const E=V[6],tot=sum(C[6]),srt=[...E].filter(v=>v>.02).sort((a,b)=>a-b),top=srt[Math.floor(srt.length*.9)]||1,fo=E.map(v=>v/top),w=Math.min(.85,tot/(tot+260)),lines=[];
+      /* Hauptrichtungen: Bloecke von 4x4 Feldern, in denen die Gegner ueberwiegend gleich fliegen */
+      for(let J=0;J<12;J++)for(let I=0;I<12;I++){let e=0,x=0,z=0,cx=0,cz=0;for(let j=0;j<4;j++)for(let i=0;i<4;i++){const c=(J*4+j)*n+I*4+i,a=g[c];if(a&&a[6]){e+=a[6];x+=a[7];z+=a[8];cx+=(I*4+i+.5)*a[6];cz+=(J*4+j+.5)*a[6]}}if(e)lines.push({e,x:cx/e,z:cz/e,dx:x/e,dz:z/e,s:Math.hypot(x,z)/e})}
+      lines.sort((a,b)=>b.e-a.e);return{up,dn,fo,w,lines:lines.filter(l=>l.e>=6&&l.s>.35).slice(0,16)}})();
+    const o=sam.map(a=>a.slice()),at=(a,c)=>{const x=((c%N)+.5)*n/N-.5,z=(((c/N)|0)+.5)*n/N-.5,i=Math.max(0,Math.min(n-2,Math.floor(x))),j=Math.max(0,Math.min(n-2,Math.floor(z))),u=Math.max(0,Math.min(1,x-i)),v=Math.max(0,Math.min(1,z-j));return(a[j*n+i]*(1-u)+a[j*n+i+1]*u)*(1-v)+(a[(j+1)*n+i]*(1-u)+a[(j+1)*n+i+1]*u)*v};
+    /* gleich viel Verkehr wie in der Schaetzung, nur an den beobachteten Stellen */
+    let s0=0,s1=0;const fo=new Float32Array(N*N);for(let c=0;c<N*N;c++){s0+=Math.min(1,F.f[c]);s1+=fo[c]=at(Q.fo,c)}const sc=s1?s0/s1:0;
+    for(let c=0;c<N*N;c++){o[0][c]=o[0][c]*at(Q.dn,c)+at(Q.up[0],c);o[1][c]+=at(Q.up[1],c);o[2][c]+=at(Q.up[2],c);F.f[c]=F.f[c]*(1-Q.w)+Math.min(1.15,fo[c]*sc)*Q.w}
+    const cl=2*m.def.half/n,h=m.def.half,mx=Q.lines[0]?.e||1;F.w=Q.w;F.lines=[...F.lines.map(l=>({...l,w:l.w*(1-Q.w)})),...Q.lines.map(l=>{const k=cl*2.1/Math.hypot(l.dx,l.dz),x=l.x*cl-h,z=l.z*cl-h;return{a:[x-l.dx*k,z-l.dz*k],b:[x+l.dx*k,z+l.dz*k],w:Q.w*(.65+.5*l.e/mx)+.2}})];return o}
   /* Gefahr durch Luftabwehr. Haengt nicht an der Spielphase. Faellt nur eine Stellung weg, wird sie abgezogen statt alles neu zu rechnen */
   samField(st,m,P,T){
     const base=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,P,st.mv]),dead=(st.dead||[]).slice().sort((a,b)=>a-b),dk=dead.join(),C=this.sc||=[];
@@ -358,12 +375,13 @@ class Engine{
         if(dd>1e8)continue;top=Math.min(top,mt);if(!sd||dd>=this.reach(t,l))continue;const q=dd/t.r,w=sd*this.lam(t,l,st.P)*(q<.6?1:1-(q-.6)*1.75);v+=w;if(w>bv){bv=w;b=[t.oi,Math.round(dd),t.k]}}
       let le=0;for(const[lx,lz,lw]of st.learn||[]){const e=.17*lw*Math.exp(-((x-lx)**2+(z-lz)**2)/(2*4500**2));v+=e;if(e>.07)le=1}
       return{l:Engine.cls(v),v,b,le,agl:Math.round(agl),gh:Math.round(gh),top:Math.round(top),wa:m.wa[c],out:x<A[0]||x>A[2]||z<A[1]||z>A[3]?1:0}})}
-  heat(st,l){const F=this.field(st);return{sam:F.sam[l].slice(),air:F.F.f.slice(),lines:F.F.lines,n:N}}
+  heat(st,l){const F=this.field(st);return{sam:F.sam[l].slice(),air:F.F.f.slice(),lines:F.F.lines,fw:F.F.w||0,n:N}}
 }
 if(typeof module!=='undefined')module.exports={Engine,N,HN};
 else{const E=new Engine();onmessage=e=>{const q=e.data;let r;try{
   if(q.op==='init'){E.data=q.data;for(const k in E.data.maps)E.data.maps[k].id=k;r=1}
   if(q.op==='map'){E.setMap(q.id,E.data.maps[q.id],q.rgba);r=1}
+  if(q.op==='flights'){E.FL={id:q.id,g:q.g};if(!q.id_)return;r=1}
   if(q.op==='rank')r=E.rank(q.st,q.roles);
   if(q.op==='plan')r=E.plan(q.st,q.oi,q.roles,q.force);
   if(q.op==='team')r=E.team(q.st,q.oi,q.list);
