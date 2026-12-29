@@ -19,9 +19,13 @@ Das Gelände ist mit 64 m (kleine Karten) bzw. 128 m Auflösung hinterlegt. Rake
 
 In der Garage stehen die eigenen Flugzeuge. „Ich starte hier“ auf einem eigenen Flugfeld vergleicht sie für den gewählten Einsatz und schlägt Ziel, Flugzeug und Waffen vor. Gerade sichtbare fahrende Ziele haben Vorrang. Der Rang zählt eigene Treffer aus dem Kampfprotokoll mit Punkten dieser Seite. Alles liegt im lokalen Speicher des Browsers.
 
-## Töne
+## Warnungen und Ansagen
 
-Ohne eigene Dateien spielt die Seite kurze Hinweistöne. Wie eigene Ansagen eingebaut werden, steht in `sounds/README.md`.
+Vier Modi unter Live: Sprache (ganze Sätze), Military Codes (kurze NATO-Begriffe), nur Töne, aus. Die Ansagen sind Bausteine aus `js/voice.js`. Ohne Aufnahmen spricht eine Stimme des Geräts. Eigene Aufnahmen: `node tools/voice.mjs text` gibt sechs Textblöcke für ElevenLabs aus (Modell Multilingual v2). Die sechs MP3 unter den angegebenen Namen nach `sounds/` legen und `python3 tools/cut_voice.py sounds/voice1.mp3 …` ausführen, das findet die einzelnen Ansagen und schreibt `sounds/voice.json`.
+
+## Sprachen
+
+Englisch ist Standard, Deutsch über den Knopf oben oder `?lang=de`. Texte stehen im Code als `_t('deutsch','englisch')`, in den HTML-Seiten als `data-de` oder `data-en`. `tools/i18n/` hat die Quelle der ersten Übersetzung.
 
 ## Live
 
