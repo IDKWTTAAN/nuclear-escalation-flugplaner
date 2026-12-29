@@ -4,10 +4,10 @@ Läuft auf Vercel (Funktionen in `api/`) mit Supabase (Anmeldung und Datenbank).
 
 ## Einrichten
 
-1. **Supabase:** Eigene Organisation und eigenes Projekt anlegen, Region in der EU. Unter SQL Editor den Inhalt von `supabase/migrations/20261228230000_init.sql` ausführen.
-2. **Discord:** Im [Discord Developer Portal](https://discord.com/developers/applications) eine Anwendung anlegen. Unter OAuth2 > Redirects `https://DEIN-PROJEKT.supabase.co/auth/v1/callback` eintragen. Client ID und Secret in Supabase unter Authentication > Providers > Discord eintragen und einschalten.
+1. **Supabase:** Eigene Organisation und eigenes Projekt anlegen, Region in der EU. Unter SQL Editor den Inhalt von `supabase/migrations/20261228230000_init.sql` ausführen. *Erledigt am 29.12.2026:* Organisation „WTTM“, Projekt `iegofcbyokuxogokttjx`, auch Schritt 5.
+2. **Discord:** Im [Discord Developer Portal](https://discord.com/developers/applications) eine Anwendung anlegen. Unter OAuth2 > Redirects `https://iegofcbyokuxogokttjx.supabase.co/auth/v1/callback` eintragen. Client ID und Secret in Supabase unter Authentication > Providers > Discord eintragen und einschalten.
 3. **Vercel:** Neues Projekt aus diesem Repository, Framework „Other“, kein Build-Befehl. Unter Settings > Environments > Production > Branch Tracking `backend` eintragen, solange der Branch nicht in `main` ist. *Erledigt am 29.12.2026:* Team „WTTM“, Adresse https://nuclear-escalation-flugplaner.vercel.app
-4. **Variablen:** Alles aus `.env.example` in Vercel unter Settings > Environment Variables eintragen, dann neu bereitstellen. `SUPABASE_SECRET_KEY` gehört nur dorthin, nie in den Code.
+4. **Variablen:** In Vercel unter Environment Variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` und `SUPABASE_SECRET_KEY` eintragen, dann neu bereitstellen. Der Rest aus `.env.example` ist freiwillig, `ADMIN_EMAILS` braucht es für die Nutzerzahlen. `SUPABASE_SECRET_KEY` gehört nur dorthin, nie in den Code.
 5. **Adresse:** In Supabase unter Authentication > URL Configuration die Vercel-Adresse als Site URL und `https://nuclear-escalation-flugplaner.vercel.app/api/auth/callback` als Redirect URL eintragen.
 6. **Impressum:** Name, Anschrift und E-Mail in `impressum.html` ergänzen, bevor sich Fremde anmelden. Mit Vercel und Supabase den Vertrag zur Auftragsverarbeitung (DPA) abschließen.
 

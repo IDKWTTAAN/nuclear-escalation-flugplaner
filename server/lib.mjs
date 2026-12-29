@@ -42,6 +42,8 @@ export const isAdmin=u=>!!u.email&&E('ADMIN_EMAILS').toLowerCase().split(',').ma
 
 export const pkce=()=>{const v=randomBytes(40).toString('base64url');return{v,c:createHash('sha256').update(v).digest('base64url')}};
 export const ipOf=req=>(req.headers.get('x-real-ip')||(req.headers.get('x-forwarded-for')||'').split(',')[0]||'').trim();
+/* Ohne TRACK_SECRET wird der Schluessel aus dem geheimen Supabase-Schluessel abgeleitet */
+const trackKey=()=>E('TRACK_SECRET')||createHmac('sha256',E('SUPABASE_SECRET_KEY')).update('besucherzaehlung').digest('hex');
 /* Besucherkennung: gilt nur einen Tag, IP und Browser lassen sich daraus nicht zuruecklesen */
-export const visitor=req=>createHmac('sha256',E('TRACK_SECRET')).update([new Date().toISOString().slice(0,10),ipOf(req),req.headers.get('user-agent')||''].join('|')).digest('hex').slice(0,32);
+export const visitor=req=>createHmac('sha256',trackKey()).update([new Date().toISOString().slice(0,10),ipOf(req),req.headers.get('user-agent')||''].join('|')).digest('hex').slice(0,32);
 export const same=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&x.length>0&&timingSafeEqual(x,y)};
