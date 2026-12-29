@@ -16,6 +16,10 @@ for f in sys.argv[1:]:
                 t=b
             if n-t>.12:T.append((t,n))
             if best is None or abs(len(T)-len(ids))<abs(len(best)-len(ids)):best=T
+    # eine Pause mitten im Satz ist kuerzer als die zwischen zwei Ansagen: ueberzaehlige Stuecke an der kuerzesten Pause verbinden
+    while 0<len(best)-len(ids)<=4:
+        gap=[b[0]-a[1] for a,b in zip(best,best[1:])];i=gap.index(min(gap));rest=sorted(gap)[1]
+        print(f'{p.name}: Stueck {i+1} und {i+2} verbunden ({gap[i]:.2f} s Pause, sonst ab {rest:.2f} s)');best[i:i+2]=[(best[i][0],best[i+1][1])]
     if len(best)!=len(ids):print(f'{p.name}: {len(best)} Ansagen gefunden, {len(ids)} erwartet. Block neu erzeugen oder Pausen verlaengern.');continue
     for k,(a,b) in zip(ids,best):M[k]=[p.name,round(max(0,a-.03),3),round(b+.06,3)]
     print(p.name,'ok',len(ids))
