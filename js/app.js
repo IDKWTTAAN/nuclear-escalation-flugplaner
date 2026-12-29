@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=11';
+const VER='?v=14';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -341,8 +341,8 @@ function drawZones(){const O=objs(),z=zones,pct=v=>v>0&&v<.01?'unter 1 %':Math.r
   const op=z.open.filter(q=>!O[q.oi].me);if(op.length)kids.push(el('div',{class:'sec'},el('h3',{},'Diese Stellungen sperren am meisten'),el('p',{class:'mu',style:'margin-bottom:8px'},'Hak ab, was zerstört ist. Die Zonen rechnen sofort neu.'),el('ul',{class:'tl kl'},op.map(q=>{const o=O[q.oi],perm=o.k==='airfield'||o.k==='main';return el('li',{},el('span',{},el('b',{},oname(o)),el('span',{class:'mu'},` öffnet ${nf(q.km2)} km²`)),perm?el('span',{class:'mu'},'kommt wieder'):el('button',{class:'btn',type:'button',on:{click:()=>kill(q.oi)}},'Zerstört'))}))));
   if(S.dead.length&&!S.live)kids.push(el('div',{class:'sec'},el('h3',{},'Zerstört'),el('ul',{class:'tl kl'},S.dead.map(i=>el('li',{},el('span',{},oname(O[i])),el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},'Steht wieder'))))));
   return kids}
-function zoneImg(){if(zones.img)return zones.img;const n=zones.n,f=4,c=el('canvas',{width:n*f,height:n*f}),x=c.getContext('2d'),d=x.createImageData(n*f,n*f),RGB=ZC.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),A=[.42,.46,.56,.74,.84];
-  for(let j=0;j<n*f;j++)for(let i=0;i<n*f;i++){const k=zones.cls[(n-1-(j/f|0))*n+(i/f|0)];if(k===9)continue;const q=(j*n*f+i)*4,p=RGB[k];d.data[q]=p[0];d.data[q+1]=p[1];d.data[q+2]=p[2];d.data[q+3]=255*(k===4&&((i+j)>>2)%3===0?.45:A[k])}
+function zoneImg(){const lv=!!(live.on&&live.path);if(zones.img&&zones.lv===lv)return zones.img;zones.lv=lv;/* in der Luft zaehlt, was dich dort trifft, nicht der Weg vom Startfeld */const cl=lv?zones.own:zones.cls;const n=zones.n,f=4,c=el('canvas',{width:n*f,height:n*f}),x=c.getContext('2d'),d=x.createImageData(n*f,n*f),RGB=ZC.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),A=[.42,.46,.56,.74,.84];
+  for(let j=0;j<n*f;j++)for(let i=0;i<n*f;i++){const k=cl[(n-1-(j/f|0))*n+(i/f|0)];if(k===9)continue;const q=(j*n*f+i)*4,p=RGB[k];d.data[q]=p[0];d.data[q+1]=p[1];d.data[q+2]=p[2];d.data[q+3]=255*(k===4&&((i+j)>>2)%3===0?.45:A[k])}
   x.putImageData(d,0,0);return zones.img=c}
 function closeTip(){openTip=null;$('#tip').hidden=true}
 const ptr=new Map();let moved=0,pinch=0;

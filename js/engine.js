@@ -7,7 +7,8 @@ class Engine{
   constructor(){this.maps={};this.cache={}}
   setMap(id,def,rgba){ // rgba: Hoehenraster als RGBA-Bytes
     const h=new Float32Array(HN*HN),w=new Uint8Array(HN*HN);
-    for(let i=0;i<HN*HN;i++){h[i]=rgba[i*4]*256+rgba[i*4+1];w[i]=rgba[i*4+2]>127?1:0}
+    /* Zeile 0 der Rasterdatei ist Norden, im Rechner ist Zeile 0 Sueden (z waechst nach Norden) */
+    for(let y=0;y<HN;y++)for(let x=0;x<HN;x++){const i=y*HN+x,q=((HN-1-y)*HN+x)*4;h[i]=rgba[q]*256+rgba[q+1];w[i]=rgba[q+2]>127?1:0}
     this.maps[id]={def,h,w};
     // g: mittlere Hoehe je Zelle, g0/lx/lz: tiefster Punkt (Tal, Flussbett), dort fuehrt der Tiefflug entlang
     const m=this.maps[id],g=new Float32Array(N*N),g0=new Float32Array(N*N),lx=new Float32Array(N*N),lz=new Float32Array(N*N),r=new Float32Array(N*N),wa=new Uint8Array(N*N),c=2*def.half/N,k=HN/N,px=2*def.half/HN;
@@ -289,7 +290,7 @@ class Engine{
     const grp={};for(const t of F.T)(grp[t.oi]||=[]).push(t);
     const open=[];for(const oi in grp){const a=new Map();for(const t of grp[oi])this.each(m,t,st.P,[0],(c,l,v)=>a.set(c,(a.get(c)||0)+v));let n=0;a.forEach((v,c)=>{if(cls[c]!==9&&own[c]>=2&&Engine.cls(rate[c]-v)<own[c])n++});if(n)open.push({oi:+oi,km2:Math.round(n*(m.cell/1000)**2)})}
     open.sort((a,b)=>b.km2-a.km2);const all=cnt.reduce((a,b)=>a+b,0);
-    this.zk=key;return this.zv={n:N,cls,top,g:m.g0,cnt:cnt.map(v=>v/all),open:open.slice(0,12)};
+    this.zk=key;return this.zv={n:N,cls,own:own.map((v,c)=>cls[c]===9?9:cls[c]===4?4:v),top,g:m.g0,cnt:cnt.map(v=>v/all),open:open.slice(0,12)};
   }
   /* Ein Punkt auf der Karte: Zone, Hoehe und wer schuld ist */
   probe(st,x,z){
@@ -300,6 +301,13 @@ class Engine{
     const here=w.reduce((a,b)=>a+b.v,0);
     return{here:Engine.cls(here),dip:Math.round(gh-m.g0[c]),ld:Math.round(Math.hypot(m.lx[c]-x,m.lz[c]-z)),lh:Math.round((Math.atan2(m.lx[c]-x,m.lz[c]-z)*180/Math.PI+360)%360),cls:Z.cls[c],own:Engine.cls(F.sam[0][c]),top:Math.round(Z.top[c]),wa:m.wa[c],air:F.F.f[c],by:w.filter(q=>q.v>.004).slice(0,4),hid:w.filter(q=>q.v<=.004).length};
   }
+  /* Live: Gefahr an einzelnen Punkten bei der wirklichen Flughoehe. p: [x,z,Hoehe ueber NN,Hoehe ueber Grund] (eine von beiden, sonst null) */
+  look(st,p){const F=this.field(st),m=F.m,A=m.def.area,h=m.def.half;
+    return p.map(([x,z,H,G])=>{if(Math.abs(x)>h||Math.abs(z)>h)return{l:0,out:1,v:0};const gh=Math.max(0,this.H(m,x,z)),alt=H==null?gh+Math.max(3,G):Math.max(H,gh+3),agl=alt-gh,l=agl<350?0:alt<6500?1:2,c=this.cellOf(m,x,z);let v=0,b=null,bv=0,top=1e5;
+      for(const t of F.T){let sd=0,dd=1e9,mt=1e5;const net=t.k==='arh'&&t.r>=28000&&this.net[l][c];
+        for(const q of t.pts){const d=Math.hypot(x-q[0],z-q[1]);if(d>=t.r)continue;if(d<dd)dd=d;if(d<t.min*.8)continue;const pol=this.polar(m,q[0],q[1],t.r),k=Math.min(pol.n-1,Math.floor(d/STEP)),az=Math.round((Math.atan2(x-q[0],z-q[1])/(2*Math.PI)+1)*AZ)%AZ,lim=pol.t[az*pol.n+k];if(t.k!=='gun'&&d<this.reach(t,0))mt=Math.min(mt,lim-gh);if(alt>=lim)sd=1;else if(net&&!sd)sd=.45}
+        if(dd>1e8)continue;top=Math.min(top,mt);if(!sd||dd>=this.reach(t,l))continue;const q=dd/t.r,w=sd*this.lam(t,l,st.P)*(q<.6?1:1-(q-.6)*1.75);v+=w;if(w>bv){bv=w;b=[t.oi,Math.round(dd),t.k]}}
+      return{l:Engine.cls(v),v,b,agl:Math.round(agl),gh:Math.round(gh),top:Math.round(top),wa:m.wa[c],out:x<A[0]||x>A[2]||z<A[1]||z>A[3]?1:0}})}
   heat(st,l){const F=this.field(st);return{sam:F.sam[l].slice(),air:F.F.f.slice(),lines:F.F.lines,n:N}}
 }
 if(typeof module!=='undefined')module.exports={Engine,N,HN};
@@ -310,5 +318,6 @@ else{const E=new Engine();onmessage=e=>{const q=e.data;let r;try{
   if(q.op==='plan')r=E.plan(q.st,q.oi,q.roles,q.force);
   if(q.op==='zones')r=E.zones(q.st);
   if(q.op==='probe')r=E.probe(q.st,q.x,q.z);
+  if(q.op==='look')r=E.look(q.st,q.p);
   if(q.op==='heat')r=E.heat(q.st,q.l);
   postMessage({id:q.id_,r})}catch(x){postMessage({id:q.id_,err:String(x&&x.stack||x)})}}}
