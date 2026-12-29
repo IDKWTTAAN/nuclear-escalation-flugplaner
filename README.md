@@ -111,3 +111,14 @@ Der Reiter Team gibt jedem im Team einen eigenen Auftrag mit Uhrzeit. Er braucht
 - **Rollen:** Sättigen, Angreifen, Radar ausschalten, Ködern, Decken. `js/engine.js` (`team`) rechnet für jeden Mitspieler alle Waffen gegen das Ziel durch, `js/plan.js` wählt die beste Kombination. Annahme: Eine Flugabwehr schafft je Welle nur eine begrenzte Zahl Waffen, was darüber hinausgeht, kommt durch. Das sind Schätzungen.
 - **Commander:** Sein Browser rechnet für alle. Er wählt das Ziel, kann Rollen festlegen, Gruppen auf Ziele ansetzen und die Führung abgeben. Ab fünf Spielern entstehen Gruppen mit eigenen Zielen. Ist er 30 Sekunden weg, übernimmt der nächste.
 - **Zeiten:** Der Zeitpunkt richtet sich nach dem Langsamsten. Kurz vorher wird nichts mehr umgestellt. Es piept 10 Sekunden vorher und beim Auslösen.
+
+## Lernen aus allen Flügen
+
+Bei verbundenem Spiel zählt `js/flights.js` jeden Flug mit: den eigenen, die der Mitspieler und die der sichtbaren Gegner. Gespeichert werden nur Summen je Karte, Startseite und Feld (Raster 48x48), keine Namen und keine einzelnen Wege.
+
+- **Gegner:** Ihre gezählten Wege ersetzen nach und nach die geschätzten Jägerrouten (orange Pfeile). Flüge von Mitspielern gelten für die andere Seite der Karte als Gegnerwege.
+- **Verluste:** Verschwindet ein Mitspieler von der Karte und nennt das Kampfprotokoll zur selben Zeit einen Abschuss oder Absturz, zählt das als Verlust an dieser Stelle. Wo mehr verloren gehen als sonst auf der Karte, planen Routen vorsichtiger.
+- **Sichere Wege:** Wo viele im Tiefflug durchkamen, sinkt das Risiko um höchstens ein Drittel. Nur eigene Flughöhen sind bekannt, deshalb zählen dafür nur eigene Tiefflüge, und nicht dort, wo die Flugabwehr schon zerstört war.
+- **Gemeinsam:** Mit Zustimmung gehen die Summen an `/api/flights` und helfen allen. Alte Werte verlieren am Tag 1 %. Nur auf der Vercel-Adresse.
+
+Die Warntöne in `sounds/rwr` stammen aus [ALR-67-Sounds](https://github.com/Lv100Latios/ALR-67-Sounds) (MIT-Lizenz).

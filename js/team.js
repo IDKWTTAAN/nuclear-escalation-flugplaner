@@ -38,7 +38,7 @@ async function tmEngine(id){const w=tmWorker();await w.init;await(w.maps[id]||=(
 const tmFoe=i=>i!=null&&objs()[i]&&objs()[i].t!==cfg().team&&!S.dead.includes(i);
 async function tmPlan(){if(TM.pb||!S.p||busy)return;const M=TM.mem.filter(m=>m.map===S.map&&m.side===S.side&&m.age<30&&P[m.state?.u]?.lo_);if(M.length<2)return;
   const sig=JSON.stringify([S.map,S.side,S.foe,S.era,S.phase,S.oi,S.dead.length,TM.ov,TM.tg,M.map(m=>[m.id,m.state.u,m.state.a])]),now0=Date.now();if(sig===TM.psig&&now0-TM.pat<10e3||now0-(TM.pat||0)<2500)return;TM.pb=1;TM.psig=sig;TM.pat=now0;
-  try{const w=await tmEngine(S.map),me=M.find(m=>m.id===TM.id)||M[0],dist=(a,b)=>a.state.x==null||b.state.x==null?0:Math.hypot(a.state.x-b.state.x,a.state.z-b.state.z),L=[me,...M.filter(m=>m!==me).sort((a,b)=>dist(a,me)-dist(b,me))];
+  try{flId();const w=await tmEngine(S.map);await flTo(w);const me=M.find(m=>m.id===TM.id)||M[0],dist=(a,b)=>a.state.x==null||b.state.x==null?0:Math.hypot(a.state.x-b.state.x,a.state.z-b.state.z),L=[me,...M.filter(m=>m!==me).sort((a,b)=>dist(a,me)-dist(b,me))];
     const O=objs(),used=new Set,out=[],s=[];let k=0,g=0;
     for(const n of TEAM.groups(L.length)){const G=L.slice(k,k+n);k+=n;let oi=tmFoe(TM.tg[g])?TM.tg[g]:g===0&&tmFoe(S.oi)?S.oi:(ranks.find(q=>!used.has(q.oi)&&tmFoe(q.oi)&&!/^(cover|spaa|strong)$/.test(O[q.oi].k))||{}).oi;if(oi==null){g++;continue}used.add(oi);
       const old=TM.slots[g],key=oi+G.map(m=>m.id+m.state.u).join()+G.map(m=>TM.ov[m.id]||'').join(),t0=srv();
