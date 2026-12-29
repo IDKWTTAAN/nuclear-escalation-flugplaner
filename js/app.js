@@ -83,9 +83,9 @@ const killKey=()=>[S.map,S.side,S.phase].join('|');
 const compo=o=>D.comps[o.e[S.era]];
 function sys(o){for(const [u] of compo(o))for(const [k,n] of SYS)if(u.includes(k))return n;return null}
 function shortUnits(o){return compo(o).filter(([u])=>D.aa[u]?.w.length).map(([u,n])=>`${n>1?n+'× ':''}${D.aa[u].n.replace(/["„“]/g,'')}`).join(', ')}
-function oname(o){if(o.me)return`${KIND[o.k]} (${o.live?'live':'markiert'})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship;return`${KIND[o.k]} ${o.i||''}`.trim()}
+function oname(o){if(o.me)return`${KIND[o.k]} (${o.live?'live':'markiert'})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?'Träger ':'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
 function weaponsOf(o){const b={};for(const [u] of compo(o))for(const w of D.aa[u]?.w||[])if(!b[w.k]||b[w.k].r<w.r)b[w.k]={...w,n:D.aa[u].n.replace(/["„“]/g,'')};return Object.values(b).sort((a,c)=>c.r-a.r)}
-function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:p.lo?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
+function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:p.lo?1:0,cv:p.cv?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
 function band(o){const b=[];for(const [u] of compo(o)){const a=D.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
 /* Anti-Radar-Raketen passen nur zu bestimmten Radarbändern, deshalb hängt die SEAD-Beladung vom Ziel ab */
 /* Waffenfamilien. Welche für ein Ziel taugt, entscheidet der Rechner aus Risiko, Einfachheit und Wirkung */
@@ -94,10 +94,12 @@ const PREF={sead:['arm','ff','rak','bom','agm','las'],cas:['rak','bom','ff','agm
 const lo=k=>{const l=P[S.p].lo_;let v=l[k];if(typeof v==='string')v=l[v];return v||null};
 const famKey=(f,role,b)=>f==='arm'?'arm_sead'+(b||8):f+'_'+role;
 function loadFor(role,o){if(role==='air')return lo('air');const b=o&&roleOf(o.k)==='sead'?band(o):8;if(o&&roleOf(o.k)===role&&S.fam)return lo(famKey(S.fam,role,b));for(const f of PREF[role]){const l=lo(famKey(f,role,b));if(l)return l}return null}
+/* kleine Bomben mit schwachem Radarbild werden seltener abgefangen */
+const SMALL=/GBU-?39|GBU-?53|SPICE ?250|SDB/i;
 const strike=l=>{const q=l?.w.find(([b])=>!W[b].k.startsWith('aam'));return q?{...W[q[0]],n_:q[1]}:null};
 const GUN={f:'gun',k:'rocket',w:{m:0},n:20,gun:1};
 /* Alle Waffen, die der Rechner je Zielart vergleichen darf */
-function roleSet(){const R={};for(const role of['sead','cas','depot','field','sea']){const q=R[role]=[];for(const f of PREF[role])for(const b of f==='arm'?[8,6,5]:[null]){const w=strike(lo(famKey(f,role,b)));if(w)q.push({f,k:w.k,w:{r:w.r,l:w.l,m:w.m,v:P[S.p].v0},n:w.n_,...(b?{b}:{})})}if(!q.length&&role!=='field')q.push(GUN)}return R}
+function roleSet(){const R={};for(const role of['sead','cas','depot','field','sea']){const q=R[role]=[];for(const f of PREF[role])for(const b of f==='arm'?[8,6,5]:[null]){const w=strike(lo(famKey(f,role,b)));if(w)q.push({f,k:w.k,w:{r:w.r,l:w.l,m:w.m,v:P[S.p].v0,...(SMALL.test(w.n)?{s:1}:{})},n:w.n_,...(b?{b}:{})})}if(!q.length&&role!=='field')q.push(GUN)}return R}
 const roleOf=k=>k==='ship'?'sea':k==='convoy'||k==='column'?'cas':k==='sam_s'||k==='sam_l'||k==='ewr'?'sead':k==='airfield'||k==='main'?'field':['strong','cover','spaa','mlrs','tbm','coast'].includes(k)?'cas':'depot';
 const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn,spots:S.spots,from:S.live&&live.from&&S.here?live.from:null});
 const LV=r=>r<.3?0:r<.8?1:r<1.7?2:3,LVT=['Gut machbar','Riskant','Sehr riskant','Lass es'];
@@ -134,7 +136,7 @@ function drawBar(){const reset=()=>{S.oi=null;S.force=null;S.dead=[];S.spots=[];
     sel('Phase',S.phase,PH.map((t,i)=>[i,t]),v=>{S.phase=+v;refresh(1)}))}
 
 /* ---------- Links: Flugzeug und Beladung ---------- */
-function foeKinds(){const k={sarh:0,arh:0,saclos:0,ir:0,gun:0},t=cfg().team;for(const o of objs())if(o.t!==t&&o.k!=='ship')for(const w of weaponsOf(o))k[w.k]++;return k}
+function foeKinds(){const k={sarh:0,arh:0,saclos:0,ir:0,gun:0},t=cfg().team;for(const o of objs())if(o.t!==t)for(const w of weaponsOf(o))k[w.k]++;return k}
 function cmAdvice(p){const c=p.cm||{},g=(...k)=>k.reduce((a,b)=>a+(c[b]||0),0),mix=g('mix','mix_large'),ch=g('chaff','chaff_large'),fl=g('flare','flare_large'),pod=g('pod_mix','pod_mix_large','pod_chaff','pod_chaff_large');
   const k=foeKinds(),radar=k.sarh+k.arh,share=radar===0?.35:S.era>=6?.65:S.era>=3?.6:.55;
   if(!mix&&!ch&&!fl&&!pod)return el('div',{},el('p',{},'Dieses Flugzeug hat keine eingebauten Flares oder Düppel. Bleib tief, meide Infrarot-SAMs und nimm bei jedem Raketenalarm sofort Deckung im Gelände.'));
@@ -202,6 +204,7 @@ function attack(r,o,L,l){const w=l?.w.map(([b,n])=>[W[b],n]).find(([w])=>!w.k.st
     case'bomb':if(low){t.push('Nicht im Tiefstflug werfen, sonst trifft dich die eigene Explosion. 3 km vorher auf 500 m ziehen und flach stechen.');t.push(`${cc&1?'Mit dem Zielpunkt im HUD (CCIP) werfen':'Ohne Zielrechner spät werfen, wenn das Ziel unter der Nase verschwindet'}${field?', als Reihe längs über die Bahn':n>2?', als kurze Reihe':''}. Dann abtauchen.`)}else t.push(cc&4?'Ziel markieren und mit CCRP im Horizontalflug werfen, dann abdrehen.':'Im flachen Stechflug werfen und abdrehen.');break;
     case'cluster':t.push('Auf Baumhöhe anfliegen, 2 km vorher auf 200 m ziehen.');t.push(`${cc&1?'Mit CCIP':'Kurz vor dem Ziel'} ${n>2?'alle als Reihe':'alles'} über die Stellung legen. Das deckt viel Fläche ab, du musst nicht genau treffen.`);break;
     default:t.push(`Auf Baumhöhe bleiben, erst kurz vor dem Ziel auf 50 bis 80 m, damit die Bomben scharf werden. ${cc&1?'Mit CCIP':'Kurz bevor das Ziel unter der Nase verschwindet'} ${n>1?'alle '+n+' als Reihe':'die Bombe'} direkt über dem Ziel abwerfen. Der Bremsschirm gibt dir Zeit wegzukommen.`)}
+  const ic=alts.find(q=>q.f===S.fam)?.ic;if(ic&&!L.gun)t.push(...icTips(ic,o,L.k,n));
   const sec2=l?.w.map(([b,n])=>[W[b],n]).find(([q])=>q.k==='rocket'&&q!==w?.[0]);if(site&&sec2&&L.k==='arm')t.push(`Ist das Radar weg, mit den ${sec2[1]} ${sec2[0].n} die Werfer aufräumen.`);
   if(o.k==='convoy'||o.k==='column'){t.push(`Die Kolonne fährt: Position kurz vor dem Anflug prüfen und ${L.k==='gps'||L.k==='glide'?'den Punkt ein Stück voraus setzen':'längs zur Straße angreifen, dann treffen Streuung und Reihe mehrere Fahrzeuge'}.`);t.push(o.k==='column'?'Zuerst BMPs und Flugabwehr, Kampfpanzer brauchen direkte Treffer.':'Zuerst das vorderste Fahrzeug, dann die Mitte.')}
   if(o.k==='strong'){const v=(o.vh?.[S.era]||[]).map(([n,c])=>`${c}× ${n}`).join(', ');if(v)t.push(`Dort stehen ${v}. ${['rocket','drag','bomb'].includes(L.k)?'Auf die leichten Fahrzeuge zielen, Kampfpanzer überstehen Beinahetreffer.':''}`)}
@@ -209,6 +212,12 @@ function attack(r,o,L,l){const w=l?.w.map(([b,n])=>[W[b],n]).find(([w])=>!w.k.st
   if(o.k==='airfield'||o.k==='main')t.push('Ein zerstörtes Flugfeld bringt 1000 Punkte und einen Startplatz weniger für den Gegner. Rechne mit mehreren Anflügen.');
   if(['fuel','ammo','base'].includes(o.k))t.push('Das Depot wird nach 15 Minuten repariert.');
   return{h:`${nm} auf ${oname(o)}`,t}}
+/* Munition kann abgeschossen werden: wer dort schiesst, wie viel durchkommt, was hilft */
+function icWho(ic,o){const O=objs(),m={};for(const b of ic.by){const n=D.aa[b.u].n.replace(/["„“]/g,'');m[n]=(m[n]||0)+b.n}return Object.entries(m).slice(0,3).map(([n,c])=>c>1?`${c}× ${n}`:n).join(', ')}
+const icPct=ic=>Math.max(5,Math.round(ic.p*20)*5);
+function icTips(ic,o,k,n){if(!ic.by.length||ic.p>.85)return[];const t=[`${icWho(ic,o)} ${ic.by.length>1||ic.by[0].n>1?'schießen':'schießt'} anfliegende Munition ab. Geschätzt kommt etwa jede ${ic.p>.45?'zweite':ic.p>.28?'dritte':ic.p>.22?'vierte':ic.p>.17?'fünfte':'zehnte'} durch.`],far=['glide','cruise','gps','arm','asm','agm','lgb','tv'].includes(k);
+  t.push(ic.need>n?`Deine ${n===1?'eine Waffe reicht':n+' reichen'} dafür kaum: Rechne mit ${ic.need>12?'mehr als 12':'etwa '+ic.need}. Greif mit anderen zusammen an oder schalte erst die Nahabwehr aus.`:n>1?`Alles in einer Welle abfeuern, nicht einzeln. Für einen sicheren Treffer etwa ${ic.need} einplanen.`:'Nur schießen, wenn die Abwehr gerade auf andere feuert.');
+  if(far){const sh=ic.by.find(b=>b.r<=12000);if(sh&&['arm','agm'].includes(k))t.push('Je näher du feuerst, desto weniger Zeit hat die Abwehr.');}return t}
 function merged(legs){const o=[];for(const l of legs){const p=o[o.length-1];const dh=p?Math.abs((l.hdg-p.hdg+540)%360-180):99;if(p&&p.ph===l.ph&&p.l===l.l&&l.l0===l.l&&p.l0===p.l&&(dh<14||(l.d<3200||p.d<2500)&&dh<60)){p.b=l.b;p.d+=l.d;p.rs+=l.rs;p.rf+=l.rf;p.sea=p.sea&&l.sea;p.hdg=Math.round((Math.atan2(l.b[0]-p.a[0],l.b[1]-p.a[1])*180/Math.PI+360)%360);const mg=(a,b)=>{const m={};for(const q of[...a,...b])if(!m[q.oi+q.k]||m[q.oi+q.k].d>q.d)m[q.oi+q.k]=q;return Object.values(m).sort((x,y)=>x.d-y.d)};p.seen=mg(p.seen,l.seen);p.hid=mg(p.hid,l.hid).filter(q=>!p.seen.some(s=>s.oi===q.oi))}else o.push({...l})}return o}
 function stepsOf(r){const O=objs(),o=O[r.oi],p=P[S.p],role=roleOf(o.k),l=loadFor(role,o),L=S.fam==='gun'?GUN:{k:strike(l)?.k},out=[],ls=merged(r.legs),inn=ls.filter(q=>!q.ph),back=ls.filter(q=>q.ph),once=new Set();
   const nm=i=>oname(O[i])+(O[i].k==='main'?'':' ('+comp(O[i].x-o.x,O[i].z-o.z)+' vom Ziel)');
@@ -216,7 +225,7 @@ function stepsOf(r){const O=objs(),o=O[r.oi],p=P[S.p],role=roleOf(o.k),l=loadFor
   if(!inn.length)out.push({pt:r.inn[0]&&[r.inn[0].x,r.inn[0].z],h:`Start: ${startN(r.start,O)}. Direkt nach dem Abheben feuern`,t:[r.start<0?'Du bist schon in Reichweite.':'Die Waffe reicht vom Platz aus bis zum Ziel.']});
   const a=attack(r,o,L,l);out.push({pt:[r.rel.x,r.rel.z],hit:1,h:a.h,t:a.t,k:`Zielkurs ${HD(r.rel.hdg)}, Abstand ${km(r.rel.d)}`});
   back.forEach((q,i)=>out.push({pt:q.a,back:1,h:`${i?'':'Weg hier. '}Kurs ${HD(q.hdg)}, ${km(q.d)}, ${altT(q)}`,t:i===0?['Hart abdrehen, Düppel und Flares im Wechsel, volle Leistung.',...legWhy(q,once).slice(0,2)]:legWhy(q,once)}));
-  out.push({pt:r.out.length?[r.out[r.out.length-1].x,r.out[r.out.length-1].z]:null,back:1,h:`Landen: ${oname(O[r.home])}`,t:[r.home===r.start?'Vom selben Platz kannst du eine Weile nicht neu starten. Für den nächsten Einsatz ein anderes Feld wählen.':'Nachladen und nächstes Ziel aus der Liste nehmen.']});return out}
+  out.push({pt:r.out.length?[r.out[r.out.length-1].x,r.out[r.out.length-1].z]:null,back:1,h:`Landen: ${oname(O[r.home])}`,t:[r.home===r.start?'Vom selben Platz kannst du eine Weile nicht neu starten. Für den nächsten Einsatz ein anderes Feld wählen.':'Nachladen und nächstes Ziel aus der Liste nehmen.',...(O[r.home].c==='aircraftcarrier'?['Der Träger fährt: Position auf der Karte im Spiel prüfen. Von hinten längs zum Deck anfliegen, Fanghaken raus, Fahrwerk raus.']:[])]});return out}
 function famWhy(q,o,w){const sp=o.sp?.[S.era]||0,d=km(q.d),site=o.k==='sam_s'||o.k==='sam_l';
   switch(q.f){case'gun':return'Nur aus nächster Nähe.';
     case'arm':return`Schuss ab ${d}, fliegt allein, kein Überflug.`;
@@ -239,7 +248,7 @@ function drawRight(){if(!S.p||!D.maps[S.map])return;if(S.tab==='live')return she
     S.fam==='gun'?el('p',{style:'margin-bottom:8px'},'Als reiner Jäger geht dieses Ziel nur mit der Kanone. Mehr Punkte bringt dir Luftkampf über der eigenen SAM-Linie, dort wo die orangen Pfeile enden.'):null,
     el('p',{},el('b',{},'Flughöhe: '),low>.6?'knapp über den Bäumen, über Wasser unter 20 m':r.rel.l===0&&!r.legs.some(l=>l.l)?'knapp über den Bäumen, über Wasser unter 20 m':r.rel.l===0?`erst ${LAY[Math.max(0,...r.legs.map(l=>l.l))]}, ${low>.15?'vor der Front':'erst kurz vor dem Ziel'} runter auf Baumhöhe (über Wasser unter 20 m)`:LAY[r.rel.l]),
     el('div',{class:'rt',style:'margin-top:12px'},routes.map((q,i)=>el('button',{type:'button','aria-pressed':String(i===S.mode),on:{click:async()=>{S.mode=i;step=-1;S.hl=mainLayer(q);await heatFor(S.hl);drawLayers();drawLeft();drawRight();fitRoute();draw()}}},el('b',{},names[i]),lvEl(q.risk),el('span',{class:'mu'},`${km(q.dIn)} bis zum Ziel, etwa ${Math.max(1,Math.round(q.dIn/1000/(P[S.p].v0*.85)*60))} min`)))))];
-  if(alts.length)kids.push(el('div',{class:'sec','data-t':'auftrag'},el('h3',{},'Waffe für dieses Ziel'),el('div',{class:'rt wp'},alts.slice(0,5).map((q,i)=>{const w=q.f==='gun'?null:strike(lo(famKey(q.f,roleOf(o.k),band(o))));return el('button',{type:'button','aria-pressed':String(q.f===S.fam),on:{click:()=>{S.force=q.f;S.role=null;refresh()}}},wpic(w||{k:'gun'}),el('b',{},w?`${w.n_}× ${w.n}`:'Bordkanone'),lvEl(q.risk),el('span',{class:'mu'},(i===0?'Empfohlen. ':'')+famWhy(q,o,w)))}))));
+  if(alts.length)kids.push(el('div',{class:'sec','data-t':'auftrag'},el('h3',{},'Waffe für dieses Ziel'),el('div',{class:'rt wp'},alts.slice(0,5).map((q,i)=>{const w=q.f==='gun'?null:strike(lo(famKey(q.f,roleOf(o.k),band(o))));return el('button',{type:'button','aria-pressed':String(q.f===S.fam),on:{click:()=>{S.force=q.f;S.role=null;refresh()}}},wpic(w||{k:'gun'}),el('b',{},w?`${w.n_}× ${w.n}`:'Bordkanone'),lvEl(q.risk),el('span',{class:'mu'},(i===0?'Empfohlen. ':'')+famWhy(q,o,w)+(q.ic&&q.ic.p<.85&&q.f!=='gun'?` Etwa ${icPct(q.ic)} % kommen durch.`:'')))})),alts[0].ic?.by.length&&alts[0].ic.g>.3?el('p',{class:'mu',style:'margin-top:8px'},`Munition kann abgeschossen werden. Hier von: ${icWho(alts[0].ic,o)}. Die Prozente sind geschätzt.`):null));
   if(starts.length>1&&r.start>=0){const f=[...starts].sort((a,b)=>(a.risk+a.km*.004)-(b.risk+b.km*.004)),mn=Math.min(...f.map(q=>q.risk));
     kids.push(el('div',{class:'sec','data-t':'auftrag'},el('h3',{},'Von wo starten?'),el('div',{class:'rt'},f.slice(0,5).map((q,i)=>{const sp=O[q.i],mid=sideMid();return el('button',{type:'button','aria-pressed':String(q.i===r.start),on:{click:()=>{S.spawn=q.i;refresh(1)}}},el('b',{},`${oname(sp)} (${comp(sp.x-mid[0],sp.z-mid[1],1)})`),el('span',{class:'mu'},`${q.km} km Anflug`),el('span',{class:'mu'},(i===0?'Empfohlen. ':'')+(q.risk<mn+.05?'Weg so sicher wie von den besten Feldern.':`Weg gefährlicher, Risiko +${nf(q.risk-mn,1)}.`)))}),S.spawn!=null?el('button',{type:'button',on:{click:()=>{S.spawn=null;refresh(1)}}},'Automatisch wählen'):null)))}
   const sp=r.steps||=stepsOf(r);kids.push(el('div',{class:'sec','data-t':'plan'},el('h3',{},'So fliegst du'),el('ol',{class:'fp'},sp.map((s,i)=>el('li',{class:(s.hit?'hit ':'')+(i===step?'on':''),on:{mouseenter:()=>{step=i;draw()},mouseleave:()=>{step=-1;draw()}}},el('b',{class:'h'},s.h),s.k?el('p',{class:'am'},s.k):null,s.t.map(t=>el('p',{class:s.hit?'':'mu'},t)))))));
@@ -287,7 +296,7 @@ function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=objs()
   if(S.zone&&zones){cx.globalAlpha=S.rt?.86:1;cx.drawImage(zoneImg(),x0,y0,w,w);cx.globalAlpha=1}else{const h=heatImg();if(h&&(S.layers.sam||S.layers.air))cx.drawImage(h,x0,y0,w,w)}
   const A=m.area;cx.setLineDash([9,7]);cx.strokeStyle='#ffffff66';cx.lineWidth=1.2;cx.strokeRect(X(A[0]),Z(A[3]),(A[2]-A[0])*view.s,(A[3]-A[1])*view.s);cx.setLineDash([]);
   if(S.layers.air&&heat[0]&&(!S.zone||S.rt)){const seen=[];for(const L of heat[0].lines){const ax=X(L.a[0]),ay=Z(L.a[1]),bx=X(L.b[0]),by=Z(L.b[1]),a=Math.atan2(by-ay,bx-ax);if(L.w<.5)continue;cx.beginPath();cx.moveTo(ax+(bx-ax)*.12,ay+(by-ay)*.12);cx.lineTo(bx,by);cx.strokeStyle='#ff9d3aa6';cx.lineWidth=1+2*L.w;cx.stroke();arrow(bx,by,a,6+4*L.w,'#ff9d3a')}}
-  if(S.layers.rings)O.forEach((o,i)=>{if(o.t===c.team||S.dead.includes(i)||o.k==='cover'||o.k==='spaa'||o.k==='ship')return;const g=weaponsOf(o)[0];if(!g)return;cx.beginPath();cx.arc(X(o.x),Z(o.z),g.r*view.s,0,7);cx.strokeStyle='#f0564a77';cx.lineWidth=1.2;cx.stroke()});
+  if(S.layers.rings)O.forEach((o,i)=>{if(o.t===c.team||S.dead.includes(i)||o.k==='cover'||o.k==='spaa')return;const g=weaponsOf(o)[0];if(!g||o.k==='ship'&&g.k==='gun')return;cx.beginPath();cx.arc(X(o.x),Z(o.z),g.r*view.s,0,7);cx.strokeStyle='#f0564a77';cx.lineWidth=1.2;cx.stroke()});
   O.forEach((o,i)=>{if(visible(o))mark(o,i,c.team)});
   paintLive();
   if(openTip&&openTip.x!=null){const x=X(openTip.x),y=Z(openTip.z);cx.beginPath();cx.arc(x,y,7,0,7);cx.lineWidth=5;cx.strokeStyle='#0c1216';cx.stroke();cx.lineWidth=2.4;cx.strokeStyle='#fff';cx.stroke()}
@@ -307,12 +316,13 @@ function nearest(px,py){let b=null,bd=20;objs().forEach((o,i)=>{if(!visible(o))r
 function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o),q=ranks.find(r=>r.oi===i);
   const k=[el('h3',{},(mine?'Eigen: ':'')+oname(o))];if(ws.length)k.push(...ws.slice(0,3).map(w=>el('p',{},`${w.n}: ${km(w.r)}`,el('span',{class:'mu'},` ${GK[w.k]}`))));
   if(q)k.push(el('p',{},lvEl(q.risk),`, ${nf(q.pts)} Punkte`));
-  if(o.k==='ship'&&!mine)k.push(el('p',{class:'mu'},'Nicht auf das Schiff zufliegen. Quer dazu, 90°, trifft es kaum.'));
+  if(o.k==='ship'&&!mine)k.push(el('p',{class:'mu'},'Schiffe schießen auf dich und auf deine Munition. Nicht auf das Schiff zufliegen: Quer dazu, 90°, trifft es kaum.'));
   if(!mine&&o.k!=='ship')k.push(el('p',{class:'mu'},why(o)[0].toUpperCase()+why(o).slice(1)+'.'));
+  if(mine&&o.c==='aircraftcarrier')k.push(el('p',{class:'mu'},P[S.p].cv?'Startplatz und Landebahn für dein Flugzeug. Er fährt seine Route ab.':'Startplatz nur für trägerfähige Flugzeuge, deins gehört nicht dazu.'));
   if(open){const row=el('div',{class:'row'});if(!mine&&(roleOf(o.k)!=='sea'||PREF.sea.some(f=>lo(f+'_sea'))))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>target(i)}},'Route hierhin'));
     if(o.live);else if(o.me)row.append(el('button',{class:'btn',type:'button',on:{click:()=>delSpot(i)}},'Löschen'));
     else if(!mine&&!['airfield','main'].includes(o.k))row.append(el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},S.dead.includes(i)?'Steht wieder':'Ist zerstört'));
-    if(mine&&['airfield','main'].includes(o.k))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{const on=S.spawn!==i;S.spawn=on?i:null;closeTip();if(on)advise(i);else{adv=null;refresh()}}}},S.spawn===i?'Startfeld automatisch wählen':'Ich starte hier'));
+    if(mine&&(['airfield','main'].includes(o.k)||o.c==='aircraftcarrier'&&P[S.p].cv))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{const on=S.spawn!==i;S.spawn=on?i:null;closeTip();if(on)advise(i);else{adv=null;refresh()}}}},S.spawn===i?'Startfeld automatisch wählen':'Ich starte hier'));
     if(row.children.length)k.push(row)}return k}
 function placeTip(i,open){const t=$('#tip'),o=objs()[i];t.replaceChildren(...tipHtml(i,open));t.hidden=false;t.classList.toggle('open',!!open);const x=X(o.x),y=Z(o.z),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(6,Math.min(CW-w-6,x+18))+'px';t.style.top=Math.max(6,Math.min(CH-h-6,y-h/2))+'px'}
 function kill(i){const d=S.dead.includes(i);liveKill(i,!d);S.dead=d?S.dead.filter(x=>x!==i):[...S.dead,i];closeTip();refresh(1)}
@@ -382,7 +392,7 @@ pc.addEventListener('pointermove',e=>{const r=routes[S.mode];if(!r)return;const 
 (async()=>{try{
   [D,M]=await Promise.all(['data/maps.json','data/planes.json'].map(async u=>{const r=await fetch(u+VER);if(!r.ok)throw new Error(u+' fehlt');return r.json()}));W=M.weapons;P=M.planes;
   if(!D.maps[S.map])S.map='archipelago';await ask('init',{data:D});
-  $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin. <span class="lg"><a href="impressum.html">Impressum</a> <a href="datenschutz.html">Datenschutz</a></span>`;
+  $('#foot').innerHTML=`Spieldaten ${D.version} aus dem <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder Datamine</a>. Geländehöhen und Idee von <a href="https://majorlier.github.io/nuclear-thunder-interactive-map/">majorlier</a>. Fanprojekt, nicht von Gaijin. <span class="lg"><a href="lizenzen.html">Lizenzen</a><a href="impressum.html">Impressum</a> <a href="datenschutz.html">Datenschutz</a></span>`;
   const wantLive=location.hash==='#live';let hs=location.hash.slice(1);if(wantLive){try{hs=JSON.parse(localStorage.getItem('nefp')||'{}').hash||''}catch(e){hs=''}}
   const h=decodeURIComponent(hs).split('/');drawLayers();
   if(P[h[0]]?.lo_&&D.maps[h[1]]){S.p=h[0];S.map=h[1];S.side=+h[2]?1:0;S.foe=h[3]==='ost'?'ost':'west';S.era=erasFor(P[S.p].br).includes(+h[4])?+h[4]:eraOf(P[S.p].br);S.phase=Math.min(2,+h[5]||0);S.oi=h[6]?+h[6]:null;if(FAM[h[7]])S.force=h[7];M.nations.forEach(n=>n.cols.flat().forEach(i=>i.u.includes(S.p)&&(S.nation=n.id)));show('plan');tab('map');refresh();if(wantLive)liveOn(1)}

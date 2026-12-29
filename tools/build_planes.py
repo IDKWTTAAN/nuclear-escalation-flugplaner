@@ -294,8 +294,10 @@ def plane(u,sh):
     if w.get('unitMoveType')!='air': return False
     n=UN.get(u.lower()+'_shop') or UN.get(u.lower()+'_1') or UN.get(u.lower()+'_0') or u
     pr='sq' if sh.get('isClanVehicle') or w.get('researchType')=='clanVehicle' else 'pr' if (w.get('costGold') or sh.get('gift') or sh.get('event') or w.get('gift')) else ''
+    cv=(((UT.get(u) or {}).get('tags') or {}).get('carrier_take_off'))
     d=dict(n=n,f=UN.get(u.lower()+'_0') or n,br=er,rk=w.get('rank',0),c=TR.get(w.get('unitClass'),''))
     if pr: d['p']=pr
+    if cv: d['cv']=1 # darf auf Flugzeugtraegern starten
     if pr=='pr' and (sh.get('showOnlyWhenBought') or sh.get('marketplaceItemdefId') or sh.get('event') or sh.get('hideFeature') or sh.get('reqFeature')): d['h']=1
     if er>=23 and u.lower() in fmi:
         f=json.load(open(fmi[u.lower()]))

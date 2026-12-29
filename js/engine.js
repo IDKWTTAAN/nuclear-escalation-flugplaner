@@ -157,10 +157,21 @@ class Engine{
         out.push([l*N*N+c,d])}}
     return out;
   }
-  spawns(st,F){if(st.from&&st.spawn!==-2)return[[{x:st.from[0],z:st.from[1],k:'pos',t:st.team},-1]];return this.obs(st).map((o,i)=>[o,i]).filter(([o,i])=>o.t===st.team&&(o.k==='airfield'||o.k==='main')&&(st.spawn==null||st.spawn<0||st.spawn===i))}
+  spawns(st,F){if(st.from&&st.spawn!==-2)return[[{x:st.from[0],z:st.from[1],k:'pos',t:st.team},-1]];return this.obs(st).map((o,i)=>[o,i]).filter(([o,i])=>o.t===st.team&&(o.k==='airfield'||o.k==='main'||st.P?.cv&&o.c==='aircraftcarrier')&&(st.spawn==null||st.spawn<0||st.spawn===i))}
   /* Bewertet alle Ziele: Risiko fuer An- und Abflug, Lohnenswertes zuerst */
   /* Wie weit man zum Zielen aus dem Tiefflug hoch muss, in km Flugstrecke */
   pop(F,u,k){if(u>=N*N)return 0;return F.sam[1][u]*({arm:1,glide:1.6,cruise:1.2,gps:1.6,agm:2.6,lgb:3.5,tv:3,rocket:1.1,bomb:2.8,cluster:1,drag:0,asm:.5}[k]??2)*.6}
+  /* Wer beschiesst Munition, die auf dieses Ziel fliegt? Laut Spieldaten schuetzt jede Einheit einen Umkreis (i: Art, Reichweite, Schutzradius) */
+  guard(st,o){
+    const D=this.data,by=[];let g=0;
+    this.obs(st).forEach((q,oi)=>{if(q.t===st.team||st.dead&&st.dead.includes(oi)||!q.e)return;const d=q===o?0:q.p&&!o.p?Math.min(...this.shipPts(q.p).map(p=>Math.hypot(p[0]-o.x,p[1]-o.z))):Math.hypot(q.x-o.x,q.z-o.z);
+      for(const [u,n] of D.comps[q.e[st.era]]){const I=(D.aa[u]?.i||[]).filter(i=>d<=i[2]).map(i=>[{gun:.7,ir:.3,saclos:.8,sarh:.5,arh:.65}[i[0]],i]).sort((a,b)=>b[0]-a[0]);if(!I.length)continue;
+        const v=(I[0][0]+I.slice(1).reduce((a,b)=>a+b[0]*.5,0))*n**.7;g+=v;by.push({oi,u,n,d:Math.round(d),r:Math.max(...I.map(i=>i[1][1])),k:I[0][1][0],v:+v.toFixed(2)})}});
+    return{g,by:by.sort((a,b)=>b.v-a.v)};
+  }
+  /* Anteil der Munition, der durchkommt (geschaetzt aus Spieldaten und Berichten von Spielern) */
+  static pass(g,k,small){return Math.exp(-3.8*(1-Math.exp(-g/3.8))*.55*({glide:1,cruise:.9,tv:.85,gps:.8,lgb:.75,arm:.7,asm:.7,agm:.6,bomb:.35,rocket:.25,drag:.12,cluster:.12,gun:0}[k]??.5)*(small?.35:1))}
+  shoot(st,o,c){const G=this.guard(st,o),n=c.n||1,p=Engine.pass(G.g,c.k,c.w?.s);return{p:+p.toFixed(3),n,hit:1-(1-p)**n,need:p>.97?1:Math.max(1,Math.ceil(Math.log(.2)/Math.log(1-p))),by:G.by.slice(0,4),g:+G.g.toFixed(2)}}
   /* Eignung der Waffe: wie einfach, wie wirksam gegen dieses Ziel */
   fit(st,o,role,c){
     const k=c.k,n=c.n||1,heavy=(c.w.m||0)>=60,ease={arm:1,glide:.95,gps:.92,cruise:.95,agm:.55,lgb:.35,tv:.4,rocket:.92,drag:.85,cluster:.85,bomb:.62,asm:1}[k]||.5;
@@ -169,6 +180,7 @@ class Engine{
     if(role==='sead'&&sp&&(k==='bomb'||k==='drag'||k==='cluster'))e*=sp<=120?1.1:sp<=140?.85:.55;
     if(k==='rocket')e*=Math.min(1,.35+n*(heavy?.12:.02));
     if(k==='bomb'||k==='drag'||k==='gps'||k==='glide')e*=Math.min(1,.6+n*.1);
+    if(k!=='gun')e*=.15+.85*this.shoot(st,o,c).hit;
     return ease*e;
   }
   cands(st,o,roles){const role=Engine.roleFor(o.k),b=this.band(st,o);return(roles[role]||[]).filter(c=>c.b==null||c.b===b)}
@@ -256,7 +268,7 @@ class Engine{
   }
   plan(st,oi,roles,force){
     const o=this.obs(st)[oi],role=Engine.roleFor(o.k),alts=[];
-    for(const c of this.cands(st,o,roles)){const r=this.route(st,oi,c,'safe');if(r)alts.push({f:c.f,k:c.k,risk:r.risk,d:r.rel.d,l:r.rel.l,s:this.fit(st,o,role,c)*Math.exp(-r.risk*.9),c})}
+    for(const c of this.cands(st,o,roles)){const r=this.route(st,oi,c,'safe');if(r)alts.push({f:c.f,k:c.k,risk:r.risk,d:r.rel.d,l:r.rel.l,s:this.fit(st,o,role,c)*Math.exp(-r.risk*.9),ic:this.shoot(st,o,c),c})}
     alts.sort((a,b)=>b.s-a.s);const pick=alts.find(a=>a.f===force)||alts[0];if(!pick)return{routes:[],alts:[]};
     const L=pick.c,routes=this.variants(st,oi,L),starts=this.starts(st,oi,L);for(const a of alts)delete a.c;return{routes,alts,starts,f:pick.f};
   }

@@ -79,3 +79,9 @@ Zeile 0 der Rasterdateien `data/h_*.webp` ist **Norden**. `setMap` in `js/engine
 ## 3D-Garage
 
 `js/hangar.js` (Halle, Kamera) und `js/models.js` (Flugzeuge) laden erst, wenn die Garage offen ist. Detaillierte Modelle liegen in `models/` (FlightGear, GPL, Nachweise in `lizenzen.html`) und werden von `js/detail.js` einzeln geladen; Baureihen ohne Datei nutzen `js/models.js`. Neu bauen: Pakete nach `aircraft/` klonen, dann `tools/models/conv.py` und `tools/models/glb.mjs`. Nur Pakete mit GPL oder freierer Lizenz nehmen (nicht CC BY-NC). `data/shapes.json` baut `tools/build_shapes.py`. Three.js liegt als kleiner Auszug in `js/vendor`. Beim Erhöhen von `?v=` auch die Importzeilen in `js/hangar.js` und `js/detail.js` anpassen.
+
+## Abgeschossene Munition, Schiffe, Träger
+
+`data/maps.json` enthält je Luftabwehr unter `i`, welche Waffe anfliegende Munition beschießt: Art, Reichweite, Schutzradius um die Einheit (aus `targetMsl`, `AttackShellMaxRadius`, `shellGroundRangeMax`). `Engine.guard`, `pass` und `shoot` schätzen daraus, wie viel durchkommt. Die Faktoren in `pass` sind an Spielerberichten geeicht, nicht aus den Spieldaten. Werfer mit mehreren Raketentypen (Mk 13 auf Schiffen) zählen mit der weitesten Rakete. Nur die Luftabwehr neu bauen: `tools/build_maps.py <karten> <datamine> . --nur-aa`.
+
+Flugzeuge mit dem Merkmal `carrier_take_off` (`cv` in `planes.json`) dürfen von eigenen Trägern starten und dort landen. Träger fahren, die Planung nimmt ihren ersten Wegpunkt.
