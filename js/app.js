@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=25';
+const VER='?v=26';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString(_t('de-DE',"en-GB"),{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -14,9 +14,9 @@ const GK={sarh:_t('Radar, vom Boden geführt',"Radar, ground guided"),arh:_t('Ra
 const WK={arm:_t('Anti-Radar-Rakete',"Anti-radiation missile"),glide:_t('Gleitbombe',"Glide bomb"),gps:_t('GPS-Bombe',"GPS bomb"),lgb:_t('Laserbombe',"Laser-guided bomb"),tv:_t('TV/IR-Bombe',"TV/IR bomb"),cruise:_t('Marschflugkörper',"Cruise missile"),agm:_t('Luft-Boden-Rakete',"Air-to-ground missile"),drag:_t('Hochwiderstandsbombe',"High-drag bomb"),bomb:_t('Freifallbombe',"Free-fall bomb"),cluster:_t('Streubombe',"Cluster bomb"),rocket:_t('Raketen',"Rockets"),aam_arh:_t('Radar, Fire-and-Forget',"Radar, fire and forget"),aam_sarh:_t('Radar, halbaktiv',"Radar, semi-active"),aam_ir:_t('Infrarot',"Infrared"),aam_man:_t('Leitstrahl',"Beam riding"),asm:_t('Seezielrakete',"Anti-ship missile"),fire:_t('Brandbombe',"Incendiary bomb")};
 const LAY=[_t('Baumhöhe',"treetop height"),'2500 m','9000 m'],PH=[_t('Early Game',"Early game"),_t('Mid Game',"Mid game"),_t('Late Game',"Late game")];
 let D,M,W,P,S={view:'tree',nation:'usa',p:null,map:'archipelago',side:0,foe:'west',era:8,phase:0,oi:null,mode:0,zone:0,rt:1,tab:'auftrag',live:0,here:0,spots:[],spawn:null,force:null,fam:null,dead:[],hl:1,layers:{sam:1,air:1,obj:0,near:1,rings:0}};
-let kills={},ranks=[],routes=[],alts=[],starts=[],heat={},busy=0,seq=0,pinMode=false,over=null,view=null,step=-1,openTip=null,profX=null;
-try{kills=JSON.parse(localStorage.getItem('nefp-kills')||'{}');const o=JSON.parse(localStorage.getItem('nefp')||'{}');for(const k of['nation','map','side','foe','phase','zone'])if(o[k]!=null)S[k]=o[k]}catch(e){}
-const save=()=>{try{localStorage.setItem('nefp-kills',JSON.stringify(kills));localStorage.setItem('nefp',JSON.stringify({nation:S.nation,map:S.map,side:S.side,foe:S.foe,phase:S.phase,zone:S.zone,hash:S.p&&S.view==='plan'?[S.p,S.map,S.side,S.foe,S.era,S.phase].join('/'):undefined}))}catch(e){}
+let ranks=[],routes=[],alts=[],starts=[],heat={},busy=0,seq=0,pinMode=false,over=null,view=null,step=-1,openTip=null,profX=null;
+try{const o=JSON.parse(localStorage.getItem('nefp')||'{}');for(const k of['nation','map','side','foe','phase','zone'])if(o[k]!=null)S[k]=o[k]}catch(e){}
+const save=()=>{try{localStorage.setItem('nefp',JSON.stringify({nation:S.nation,map:S.map,side:S.side,foe:S.foe,phase:S.phase,zone:S.zone,hash:S.p&&S.view==='plan'?[S.p,S.map,S.side,S.foe,S.era,S.phase].join('/'):undefined}))}catch(e){}
   if(S.p&&S.view==='plan')history.replaceState(null,'','#'+[S.p,S.map,S.side,S.foe,S.era,S.phase,S.oi??'',S.force||''].join('/'));else history.replaceState(null,'',location.pathname+location.search)};
 
 /* ---------- Rechenkern im Hintergrund ---------- */
@@ -79,7 +79,6 @@ function sideList(){const v=D.maps[S.map].v.a,m=[1,2].map(t=>v.find(o=>o.k==='ma
 const comp=(dx,dz,long=1)=>(long?[_t('Norden',"north"),_t('Nordosten',"northeast"),_t('Osten',"east"),_t('Südosten',"southeast"),_t('Süden',"south"),_t('Südwesten',"southwest"),_t('Westen',"west"),_t('Nordwesten',"northwest")]:['N',_t('NO',"NE"),_t('O',"E"),_t('SO',"SE"),'S','SW','W','NW'])[Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*8)%8];
 const objs=()=>D.maps[S.map].v[cfg().variant].concat(S.spots);
 const baseN=()=>D.maps[S.map].v[cfg().variant].length;
-const killKey=()=>[S.map,S.side,S.phase].join('|');
 const compo=o=>D.comps[o.e[S.era]];
 function sys(o){for(const [u] of compo(o))for(const [k,n] of SYS)if(u.includes(k))return n;return null}
 function shortUnits(o){return compo(o).filter(([u])=>D.aa[u]?.w.length).map(([u,n])=>`${n>1?n+'× ':''}${D.aa[u].n.replace(/["„“]/g,'')}`).join(', ')}
@@ -101,7 +100,7 @@ const GUN={f:'gun',k:'rocket',w:{m:0},n:20,gun:1};
 /* Alle Waffen, die der Rechner je Zielart vergleichen darf */
 function roleSet(){const R={};for(const role of['sead','cas','depot','field','sea']){const q=R[role]=[];for(const f of PREF[role])for(const b of f==='arm'?[8,6,5]:[null]){const w=strike(lo(famKey(f,role,b)));if(w)q.push({f,k:w.k,w:{r:w.r,l:w.l,m:w.m,v:P[S.p].v0,...(SMALL.test(w.n)?{s:1}:{})},n:w.n_,...(b?{b}:{})})}if(!q.length&&role!=='field')q.push(GUN)}return R}
 const roleOf=k=>k==='ship'?'sea':k==='convoy'||k==='column'?'cas':k==='sam_s'||k==='sam_l'||k==='ewr'?'sead':k==='airfield'||k==='main'?'field':['strong','cover','spaa','mlrs','tbm','coast'].includes(k)?'cas':'depot';
-const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.live&&live.map===S.map&&S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
+const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:learned().filter(p=>p.c==='air'&&learnW(p)).map(p=>[p.x,p.z]),learn:learnPts(),dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.live&&live.map===S.map&&S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
 const LV=r=>r<.3?0:r<.8?1:r<1.7?2:3,LVT=[_t('Gut machbar',"Doable"),_t('Riskant',"Risky"),_t('Sehr riskant',"Very risky"),_t('Lass es',"Don't")];
 
 let lastCfg='',zones=null,busyT=0,shownOi=null;
@@ -261,8 +260,8 @@ function drawRight(){if(S.tab==='live'&&held&&Date.now()-held<5e3){setTimeout(dr
   const good=ranks.filter(q=>LV(q.risk)<3).slice(0,7),bad=ranks.filter(q=>['sam_s','sam_l','airfield','main','ewr'].includes(O[q.oi].k)&&LV(q.risk)===3).sort((a,b)=>b.risk-a.risk).slice(0,5);
   kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Lohnende Ziele',"Worthwhile targets")),good.length?el('ul',{class:'tl'},good.map(row)):el('p',{},_t('Mit diesem Flugzeug gibt es hier gerade kein sicheres Ziel. Flieg Luftkampf über der eigenen Linie oder warte, bis SAMs gefallen sind.',"There is no safe target for this aircraft right now. Fly air combat above your own line or wait until SAMs have fallen."))));
   if(bad.length)kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Finger weg',"Stay away")),el('ul',{class:'tl'},bad.map(row))));
-  kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Gegnerische Jäger',"Enemy fighters")),el('p',{class:'mu'},_t('Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase. Trag ein, wo es dich erwischt, dann weichen die Routen dort aus.',"The game does not publish flight paths. The orange arrows are an estimate from spawn fields, front line and game phase. Mark where you get shot down and the routes will avoid it.")),el('div',{class:'seg',style:'margin-top:10px'},el('button',{type:'button','aria-pressed':String(pinMode),on:{click:()=>{setPin(!pinMode);if(pinMode)tab('map')}}},_t('Abschuss eintragen',"Mark where I was shot down")),(kills[killKey()]||[]).length?el('button',{type:'button',on:{click:()=>{delete kills[killKey()];refresh(1)}}},_t(`${kills[killKey()].length} löschen`,`Delete ${kills[killKey()].length}`)):null)));
-  shell([S.tab==='auftrag'?advBox():null,...kids.filter(k=>k&&k.dataset.t===S.tab),S.tab==='auftrag'?el('div',{class:'sec go'},el('button',{class:'btn pri',type:'button',on:{click:()=>rightTab('plan')}},_t('Flugplan ansehen',"View flight plan"))):null])}
+  kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Gegnerische Jäger',"Enemy fighters")),el('p',{class:'mu'},_t('Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase.',"The game does not publish flight paths. The orange arrows are an estimate from spawn fields, front line and game phase."))));kids.push(learnBox());
+  shell([S.tab==='auftrag'||S.tab==='ziele'?fellBox():null,S.tab==='auftrag'?advBox():null,...kids.filter(k=>k&&k.dataset.t===S.tab),S.tab==='auftrag'?el('div',{class:'sec go'},el('button',{class:'btn pri',type:'button',on:{click:()=>rightTab('plan')}},_t('Flugplan ansehen',"View flight plan"))):null])}
 /* Zielart links gewaehlt: bestes Ziel dieser Art nehmen, Route und Waffe folgen. Luftkampf hat kein Bodenziel und zeigt nur die Beladung */
 function pickRole(k){const O=objs(),o=S.oi!=null?O[S.oi]:null;if(k==='air'){S.role=k;S.roleFor=S.oi;return drawLeft()}if(o&&roleOf(o.k)===k){S.role=null;return drawLeft()}
   const L=ranks.filter(q=>O[q.oi]&&roleOf(O[q.oi].k)===k&&!S.dead.includes(q.oi)),q=L.find(q=>q.risk<1)||L.find(q=>q.risk<1.7)||[...L].sort((a,b)=>a.risk-b.risk)[0];
@@ -316,7 +315,7 @@ function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=objs()
     txt(oname(o),x,y+35,'#ffd3ce',600,15);
     (r.steps||=stepsOf(r)).forEach((s,i)=>{if(!s.pt||(s.back&&i!==step&&view.s<.012))return;const px=X(s.pt[0]),py=Z(s.pt[1]),on=i===step;cx.beginPath();cx.arc(px,py,on?14:10.5,0,7);cx.fillStyle=s.hit?'#f0564a':s.back?'#e6ecef':'#ffb52e';cx.fill();cx.lineWidth=2;cx.strokeStyle='#0c1216';cx.stroke();cx.font=`600 ${on?16:13}px BSC`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle=s.hit?'#fff':'#1b1405';cx.fillText(i+1,px,py+.5)});
     if(profX!=null){const q=posAt(r,profX);if(q){cx.beginPath();cx.arc(X(q[0]),Z(q[1]),7,0,7);cx.fillStyle='#fff';cx.fill();cx.lineWidth=3;cx.strokeStyle='#0c1216';cx.stroke()}}}
-  for(const p of kills[killKey()]||[]){const x=X(p[0]),y=Z(p[1]);cx.lineWidth=6;for(const s of['#0c1216','#ff9d3a']){cx.beginPath();cx.moveTo(x-7,y-7);cx.lineTo(x+7,y+7);cx.moveTo(x+7,y-7);cx.lineTo(x-7,y+7);cx.strokeStyle=s;cx.stroke();cx.lineWidth=3}}
+  for(const p of learned()){const w=learnW(p);if(p.c==='spot'&&!w)continue;const x=X(p.x),y=Z(p.z);if(w){cx.beginPath();cx.arc(x,y,5500*view.s,0,7);cx.fillStyle='#ff9d3a22';cx.fill();cx.strokeStyle='#ff9d3a88';cx.lineWidth=1.2;cx.stroke()}if(p.c==='spot'){txt(_t('Flugabwehr','Air defence')+' '+p.n+'×',x,y,'#ffd3ce',500,12);continue}cx.lineWidth=6;for(const s of['#0c1216',w?'#ff9d3a':'#8a97a1']){cx.beginPath();cx.moveTo(x-7,y-7);cx.lineTo(x+7,y+7);cx.moveTo(x+7,y-7);cx.lineTo(x-7,y+7);cx.strokeStyle=s;cx.stroke();cx.lineWidth=3}}
   // Maßstab
   const kmp=[1,2,5,10,20,50].find(k=>k*1000*view.s>70)||50,wd=kmp*1000*view.s;cx.fillStyle='#e6ecef';cx.fillRect(CW-wd-14,CH-14,wd,2.5);txt(kmp+' km',CW-14-wd/2,CH-24,'#e6ecef',500,13)}
 function posAt(r,d){let s=0;for(const l of r.legs){if(s+l.d>=d){const f=(d-s)/l.d;return[l.a[0]+(l.b[0]-l.a[0])*f,l.a[1]+(l.b[1]-l.a[1])*f]}s+=l.d}return null}
@@ -370,7 +369,7 @@ cv.addEventListener('pointermove',e=>{if(!view)return;const p=ptr.get(e.pointerI
   else{const dx=e.offsetX-p[0],dy=e.offsetY-p[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>5){view.x-=dx/view.s;view.z+=dy/view.s;closeTip();draw()}}
   ptr.set(e.pointerId,[e.offsetX,e.offsetY])});
 const up=e=>{const was=ptr.has(e.pointerId);ptr.delete(e.pointerId);if(!was||moved>5||e.type==='pointercancel'||!view)return;const x=e.offsetX,y=e.offsetY;
-  if(pinMode){const k=killKey(),L=kills[k]||=[],i=L.findIndex(p=>Math.hypot(X(p[0])-x,Z(p[1])-y)<14);i>=0?L.splice(i,1):L.push([Math.round(ux(x)),Math.round(uz(y))]);if(!L.length)delete kills[k];setPin(false);refresh(1);return}
+  if(pinMode){const L=LRN[learnKey()]||=[],i=L.findIndex(p=>Math.hypot(X(p.x)-x,Z(p.z)-y)<14);i>=0?L.splice(i,1):L.push({x:Math.round(ux(x)),z:Math.round(uz(y)),c:'me',n:1,at:Date.now()});learnSave();setPin(false);refresh(1);return}
   const n=nearest(x,y);if(n==null){if(openTip!=null){closeTip();draw();return}if(loaded[S.map])spotTip(ux(x),uz(y));return}openTip=n;placeTip(n,1)};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{if(openTip==null)$('#tip').hidden=true});
 function zoomAt(f,x,y){const wx=ux(x),wz=uz(y);view.s=Math.max(CW/600000,Math.min(.12,view.s*f));view.x=wx-(x-CW/2)/view.s;view.z=wz-(CH/2-y)/view.s;closeTip();draw()}
