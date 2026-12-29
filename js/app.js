@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=18';
+const VER='?v=19';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -83,7 +83,7 @@ const killKey=()=>[S.map,S.side,S.phase].join('|');
 const compo=o=>D.comps[o.e[S.era]];
 function sys(o){for(const [u] of compo(o))for(const [k,n] of SYS)if(u.includes(k))return n;return null}
 function shortUnits(o){return compo(o).filter(([u])=>D.aa[u]?.w.length).map(([u,n])=>`${n>1?n+'× ':''}${D.aa[u].n.replace(/["„“]/g,'')}`).join(', ')}
-function oname(o){if(o.me)return`${KIND[o.k]} (${o.live?'live':'markiert'})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?'Träger ':'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
+function oname(o){if(o.ping)return'Dein Punkt';if(o.me)return`${KIND[o.k]} (${o.live?'live':'markiert'})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?'Träger ':'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
 function weaponsOf(o){const b={};for(const [u] of compo(o))for(const w of D.aa[u]?.w||[])if(!b[w.k]||b[w.k].r<w.r)b[w.k]={...w,n:D.aa[u].n.replace(/["„“]/g,'')};return Object.values(b).sort((a,c)=>c.r-a.r)}
 function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:p.lo?1:0,cv:p.cv?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
 function band(o){const b=[];for(const [u] of compo(o)){const a=D.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
