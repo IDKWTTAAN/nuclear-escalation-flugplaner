@@ -5,6 +5,7 @@ Läuft auf Vercel (Funktionen in `api/`) mit Supabase (Anmeldung und Datenbank).
 ## Einrichten
 
 1. **Supabase:** Eigene Organisation und eigenes Projekt anlegen, Region in der EU. Unter SQL Editor den Inhalt von `supabase/migrations/20261228230000_init.sql` ausführen. *Erledigt am 29.12.2026:* Organisation „WTTM“, Projekt `iegofcbyokuxogokttjx`, auch Schritt 5.
+   Danach `supabase/migrations/20261229160000_team.sql` ebenso ausführen (Teams). *Noch offen.*
 2. **Discord:** Im [Discord Developer Portal](https://discord.com/developers/applications) eine Anwendung anlegen. Unter OAuth2 > Redirects `https://iegofcbyokuxogokttjx.supabase.co/auth/v1/callback` eintragen. Client ID und Secret in Supabase unter Authentication > Providers > Discord eintragen und einschalten.
 3. **Vercel:** Neues Projekt aus diesem Repository, Framework „Other“, kein Build-Befehl. Unter Settings > Environments > Production > Branch Tracking `backend` eintragen, solange der Branch nicht in `main` ist. *Erledigt am 29.12.2026:* Team „WTTM“, Adresse https://nuclear-escalation-flugplaner.vercel.app
 4. **Variablen:** In Vercel unter Environment Variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` und `SUPABASE_SECRET_KEY` eintragen, dann neu bereitstellen. Der Rest aus `.env.example` ist freiwillig, `ADMIN_EMAILS` braucht es für die Nutzerzahlen. `SUPABASE_SECRET_KEY` gehört nur dorthin, nie in den Code.
@@ -21,6 +22,7 @@ Anmeldung per E-Mail-Code geht zusätzlich mit `AUTH_PROVIDERS=discord,email`. D
 | `/api/auth/login`, `callback`, `email`, `logout` | Anmeldung, Sitzung in HttpOnly-Cookies |
 | `GET/PUT/DELETE /api/me` | Profil, Garage und Gefechte lesen, speichern, löschen, herunterladen |
 | `GET /api/board?zeit=woche\|monat\|gesamt` | öffentliche Rangliste, nur mit Zustimmung |
+| `POST /api/team` | Teams, automatische Mitspielersuche und Aufträge des Commanders, ohne Konto |
 | `POST /api/track` | zählt Besuche ohne Cookies und ohne IP |
 | `GET /api/stats` | Nutzerzahlen für Adressen in `ADMIN_EMAILS` |
 | `GET /api/cron` | fasst täglich zusammen und löscht Rohdaten |
