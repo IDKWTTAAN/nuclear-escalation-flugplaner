@@ -4,6 +4,7 @@
    v Seitenleitwerke {x,y,c Neigung,s:[[Hoehe,vorn,hinten]]}  i Triebwerkskaesten {x,s:[[laengs,Breite,Hoehe,Mitte,Kantigkeit]]}
    e Duesen [x,Hoehe,laengs,Radius]  c Kanzel [von,bis,Breite,Hoehe,Mitte]  r Radarnase bis  g Fahrwerk [laengs,x]  t Raketen an den Fluegelspitzen  p Aussenlasten */
 import * as T from './vendor/three.min.js';
+import {project,paintSkin} from './skin.js?v=18';
 
 const A={
 f16:{b:[[0,.002,.002,-.012],[.08,.021,.022,-.006],[.17,.032,.034,0],[.28,.038,.042,.004],[.42,.05,.044,.002,2.6],[.62,.058,.042,0,2.8],[.8,.05,.042,0,2.5],[.93,.04,.04]],i:[{x:0,s:[[.33,.032,.024,-.058,3],[.45,.035,.03,-.045,2.8],[.7,.03,.03,-.02]]}],w:[[.1,.27,.8,.002],[.27,.47,.8,0],[1,.665,.775,0]],h:[[.1,.83,1,-.006],[.58,.945,1.02,-.012]],v:[{x:0,y:.035,s:[[0,.62,.93],[.03,.7,.94],[.2,.86,.97]]}],e:[[0,0,.93,.036]],c:[.15,.38,.027,.042,.03],r:.12,t:1,g:[.55,.07]},
@@ -143,6 +144,11 @@ function material(slot,pal,seed){const L=PAL[pal],met=pal==='silver';
   switch(slot){case'skin':return mats['s'+pal+seed%4]||=new T.MeshStandardMaterial({map:camo(pal,seed),roughness:met?.34:.62,metalness:met?.75:.18});
     case'belly':return std('b'+pal,{color:L[2],roughness:met?.36:.6,metalness:met?.7:.15});
     case'radome':return std('r'+pal,{color:pal==='dark'?'#3a3f43':met?'#3c4247':'#747d82',roughness:.55,metalness:.1});
+    case'frame':return std('f'+pal,{color:met?'#8f9598':L[1],roughness:.5,metalness:.25});
+    case'tub':return std('tub',{color:'#3b4a4a',roughness:.8,side:T.DoubleSide});
+    case'green':return std('green',{color:'#2f8a57',roughness:.4});
+    case'red':return std('red',{color:'#9a3128',roughness:.6});
+    case'tyre':return std('tyre',{color:'#1b1d1f',roughness:.92});
     case'dark':return std('dark',{color:'#15191c',roughness:.85,metalness:.1});
     case'metal':return std('metal',{color:'#6d6a66',roughness:.38,metalness:.85});
     case'gear':return std('gear',{color:'#c4c9ca',roughness:.5,metalness:.35});
@@ -156,7 +162,7 @@ class Bag{constructor(){this.g={}}
   tri(slot,a,b,c,ua,ub,uc){const g=this.g[slot]||=({p:[],u:[]});g.p.push(...a,...b,...c);g.u.push(...ua,...ub,...uc)}
   quad(slot,a,b,c,d,ua,ub,uc,ud){this.tri(slot,a,b,c,ua,ub,uc);this.tri(slot,a,c,d,ua,uc,ud)}
   /* weiche Kanten: gleiche Punkte mit aehnlicher Richtung teilen sich die Normale */
-  mesh(slot,mat,crease=.6){const {p,u}=this.g[slot],n=p.length/9,fn=[],m=new Map(),N=new Float32Array(p.length);
+  mesh(slot,mat,crease=.6){const {p}=this.g[slot],u=slot==='skin'&&this.L?project(p,this.L):this.g[slot].u,n=p.length/9,fn=[],m=new Map(),N=new Float32Array(p.length);
     for(let i=0;i<n;i++){const o=i*9,ax=p[o+3]-p[o],ay=p[o+4]-p[o+1],az=p[o+5]-p[o+2],bx=p[o+6]-p[o],by=p[o+7]-p[o+1],bz=p[o+8]-p[o+2];const v=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx],l=Math.hypot(...v)||1;fn.push([v[0]/l,v[1]/l,v[2]/l,l]);
       for(let j=0;j<3;j++){const k=[0,1,2].map(q=>Math.round(p[o+j*3+q]*500)).join();(m.get(k)||m.set(k,[]).get(k)).push(i)}}
     for(let i=0;i<n;i++)for(let j=0;j<3;j++){const o=i*9+j*3,k=[0,1,2].map(q=>Math.round(p[o+q]*500)).join(),f=fn[i];let x=0,y=0,z=0;for(const t of m.get(k)){const g=fn[t];if(g[0]*f[0]+g[1]*f[1]+g[2]*f[2]>crease){x+=g[0]*g[3];y+=g[1]*g[3];z+=g[2]*g[3]}}const l=Math.hypot(x,y,z)||1;N[o]=x/l;N[o+1]=y/l;N[o+2]=z/l}
@@ -184,7 +190,17 @@ function surf(B,L,hs,sec,{th=.045,fin=null,both=1}={}){const PR=[[0,0],[.012,.24
 const at=(st,t,i)=>{for(let k=0;k<st.length-1;k++)if(t<=st[k+1][0]){const a=st[k],b=st[k+1],q=Math.max(0,(t-a[0])/(b[0]-a[0]));return(a[i]||0)+((b[i]||0)-(a[i]||0))*q}return st[st.length-1][i]||0};
 const wingAt=(sec,x)=>{for(let k=0;k<sec.length-1;k++)if(x<=sec[k+1][0]){const a=sec[k],b=sec[k+1],q=Math.max(0,(x-a[0])/((b[0]-a[0])||1));return[1,2,3].map(i=>(a[i]||0)+((b[i]||0)-(a[i]||0))*q)}return sec[sec.length-1].slice(1)};
 const box=(B,sl,x0,x1,y0,y1,z0,z1)=>{const V=(a,b,c)=>[a?x1:x0,b?y1:y0,c?z1:z0],z=[.5,.5],F=(a,b,c,d)=>B.quad(sl,V(...a),V(...b),V(...c),V(...d),z,z,z,z);F([0,0,1],[1,0,1],[1,1,1],[0,1,1]);F([1,0,0],[0,0,0],[0,1,0],[1,1,0]);F([0,1,1],[1,1,1],[1,1,0],[0,1,0]);F([0,0,0],[1,0,0],[1,0,1],[0,0,1]);F([1,0,1],[1,0,0],[1,1,0],[1,1,1]);F([0,0,0],[0,0,1],[0,1,1],[0,1,0])};
-function wheel(B,x,y,z,r,w){const n=32,q=[.5,.5];for(let i=0;i<n;i++){const a=i/n*6.283,b=(i+1)/n*6.283,P=(t,s,k)=>[x+s*w/2,y+Math.cos(t)*r*k,z+Math.sin(t)*r*k];B.quad('dark',P(a,-1,1),P(b,-1,1),P(b,1,1),P(a,1,1),q,q,q,q);for(const s of[-1,1])for(const[o,i_,sl]of[[1,.55,'dark'],[.55,0,'gear']]){const v=[P(a,s,o),P(b,s,o),P(b,s,i_),P(a,s,i_)];s>0?B.quad(sl,v[0],v[1],v[2],v[3],q,q,q,q):B.quad(sl,v[0],v[3],v[2],v[1],q,q,q,q)}}}
+/* Rohr zwischen zwei Punkten */
+function tube(B,sl,a,b,ra,rb=ra,n=12){const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d)||1,w=d.map(v=>v/l),h=Math.abs(w[1])>.9?[1,0,0]:[0,1,0],u=[h[1]*w[2]-h[2]*w[1],h[2]*w[0]-h[0]*w[2],h[0]*w[1]-h[1]*w[0]],ul=Math.hypot(...u);for(let i=0;i<3;i++)u[i]/=ul;const v=[w[1]*u[2]-w[2]*u[1],w[2]*u[0]-w[0]*u[2],w[0]*u[1]-w[1]*u[0]],q=[.5,.5],P=(o,r,k)=>{const t=k/n*6.28319,c=Math.cos(t)*r,s=Math.sin(t)*r;return[0,1,2].map(i=>o[i]+u[i]*c+v[i]*s)};
+  for(let k=0;k<n;k++){B.quad(sl,P(a,ra,k),P(a,ra,k+1),P(b,rb,k+1),P(b,rb,k),q,q,q,q);B.tri(sl,a,P(a,ra,k+1),P(a,ra,k),q,q,q);B.tri(sl,b,P(b,rb,k),P(b,rb,k+1),q,q,q)}}
+/* Bein mit Daempfer, Schere, Strebe, Rad und Klappe */
+function leg(B,x,top,foot,z,wr,ww,sg,twin,door){const ax=foot+wr,mid=ax+(top-ax)*.46,o=twin?0:sg*(ww*.5+.05),lx=x-o*.0;tube(B,'gear',[lx,top+.05,z],[lx,mid,z],.075,.07);tube(B,'metal',[lx,mid,z],[lx,ax-.02,z],.045);tube(B,'gear',[lx,mid+.05,z],[lx,mid-.03,z],.09);
+  const zs=z-.17,ym=(mid+ax)/2;for(const q of[-.035,.035]){tube(B,'gear',[lx+q,mid,z-.05],[lx+q,ym,zs],.016,.014,6);tube(B,'gear',[lx+q,ym,zs],[lx+q,ax+.03,z-.03],.014,.016,6)}
+  tube(B,'gear',[lx,top,z+Math.min(.9,(top-ax)*.8)],[lx,mid+.05,z+.04],.035,.03,8);tube(B,'dark',[lx+.06,top,z-.05],[lx+.06,ax+.06,z-.05],.012,.012,6);
+  if(twin){tube(B,'gear',[x-ww*1.25,ax,z],[x+ww*1.25,ax,z],.04);wheel(B,x-ww*.95,ax,z,wr,ww);wheel(B,x+ww*.95,ax,z,wr,ww)}else{tube(B,'gear',[lx,ax,z],[lx+o*1.5,ax,z],.045);wheel(B,lx+o,ax,z,wr,ww)}
+  if(door){const dx=lx-sg*.2,y1=top+.02,y0=Math.max(ax+wr*.7,top-(top-ax)*.62);box(B,'belly',dx-.012,dx+.012,y0,y1,z-.42,z+.42);box(B,'gear',dx+sg*.012,dx+sg*.02,y0+.04,y1-.03,z-.38,z+.38);box(B,'red',dx-.014,dx+.014,y0-.012,y0,z-.42,z+.42)}}
+function wheel(B,x,y,z,r,w){const n=36,q=[.5,.5],pr=[[-.5,.62],[-.5,.86],[-.36,.98],[-.12,1],[.12,1],[.36,.98],[.5,.86],[.5,.62]],P=(t,[a,k])=>[x+a*w,y+Math.cos(t)*r*k,z+Math.sin(t)*r*k];for(let i=0;i<n;i++){const a=i/n*6.28319,b=(i+1)/n*6.28319;for(let k=0;k<pr.length-1;k++)B.quad('tyre',P(a,pr[k]),P(b,pr[k]),P(b,pr[k+1]),P(a,pr[k+1]),q,q,q,q);
+    for(const s of[-1,1]){const R=[[s*.5,.62],[s*.4,.56],[s*.3,.5],[s*.3,.2],[s*.52,.17],[s*.52,0]];for(let k=0;k<R.length-1;k++){const sl=k===2&&i%6<2?'dark':'gear',v=[P(a,R[k]),P(b,R[k]),P(b,R[k+1]),P(a,R[k+1])];s>0?B.quad(sl,v[0],v[1],v[2],v[3],q,q,q,q):B.quad(sl,v[0],v[3],v[2],v[1],q,q,q,q)}}}}
 /* Rakete oder Bombe unter einem Traeger */
 function store(B,L,x,y,z,len,r,kind){const t0=.5-(z+len/2)/L,d=len/L,R=r/L,sl=kind==='bomb'?'bomb':'store',o={x:x/L,slot:sl,belly:sl,back:'dark',front:'skin'};
   const st=kind==='bomb'?[[0,.0006,.0006],[.12,.6,.6],[.35,1,1],[.65,1,1],[.95,.35,.35]]:kind==='tank'?[[0,.0006,.0006],[.18,.7,.7],[.4,1,1],[.65,.95,.95],[1,.05,.05]]:[[0,.0006,.0006],[.08,.8,.8],[.15,1,1],[.95,1,1],[1,.8,.8]];
@@ -194,7 +210,7 @@ function store(B,L,x,y,z,len,r,kind){const t0=.5-(z+len/2)/L,d=len/L,R=r/L,sl=ki
 const cache={};
 /* fertiges Modell als Gruppe, steht auf y=0, Nase nach +z */
 export function build(u,p,dim,nat,flagTex){const k=typeOf(u);if(!k)return null;const [L,span]=dim,hs=span/2,s=spec(k),pal=paintOf(u,p,nat,k),seed=HASH(u),key=[k,L,span].join();
-  let C=cache[key];if(!C){const B=new Bag();
+  let C=cache[key];if(!C){const B=new Bag();B.L=L;
     loft(B,L,s.b,{rad:s.r||0,front:s.o?'open':'none',back:s.e?.length?'dark':'skin'});
     if(s.cone)loft(B,L,[[s.b[0][0]-.045,.0008,.0008,0],[s.b[0][0]-.01,.011,.011,0],[s.b[0][0]+.05,.018,.018,0]],{rad:1,front:'none'});
     if(s.hump)loft(B,L,[[.3,.004,.004,.045],[.42,.022,.022,.052],[.62,.022,.02,.05],[.74,.004,.004,.036]],{front:'none'});
@@ -204,25 +220,36 @@ export function build(u,p,dim,nat,flagTex){const k=typeOf(u);if(!k)return null;c
     surf(B,L,hs,s.w,{th:.05});if(s.h)surf(B,L,hs,s.h,{th:.045});if(s.k)surf(B,L,hs,s.k,{th:.045});
     for(const v of s.v||[])surf(B,L,hs,v.s,{th:.05,fin:v,both:v.x?1:0});
     if(s.booms)surf(B,L,hs,s.h,{th:.045});
-    /* Duesen */
-    for(const[x,y,t,r]of s.e||[])for(const sg of x?[1,-1]:[1]){const q=[.5,.5],R=(tt,rr)=>Array.from({length:SEG},(_,i)=>{const a=i/SEG*6.28319;return[(sg*x+Math.cos(a)*rr)*L,(y+Math.sin(a)*rr)*L,(.5-tt)*L]}),c=[R(t-.012,r*1.04),R(t+.045,r*.86),R(t+.044,r*.76),R(t-.03,r*.7)],sl=['metal','metal','dark'];for(let i=0;i<3;i++)for(let j=0;j<SEG;j++){const m=(j+1)%SEG;B.quad(sl[i],c[i][j],c[i+1][j],c[i+1][m],c[i][m],q,q,q,q)}const z=c[3];for(let j=0;j<SEG;j++)B.tri('dark',[(sg*x)*L,y*L,z[0][2]],z[(j+1)%SEG],z[j],q,q,q)}
-    /* Kanzel mit Sitz */
-    if(s.c){const[a,b,w,h,y]=s.c,m=a+(b-a)*.42;loft(B,L,[[a,w*.18,h*.05,y],[a+(b-a)*.2,w*.72,h*.55,y],[m,w,h*.95,y],[a+(b-a)*.7,w*.86,h*.72,y],[b,w*.25,h*.06,y+.004]],{slot:'glass',belly:'glass',front:'none',back:'glass'});
-      const sx=w*L*.42,sy=y*L,z=(.5-m)*L;box(B,'seat',-sx,sx,sy-.1*h*L,sy+h*L*.62,z-.028*L,z-.012*L)}
+    /* Duesen: Ring, Lamellen, dunkles Rohr mit Flammhalter */
+    for(const[x,y,t,rd]of s.e||[])for(const sg of x?[1,-1]:[1]){const q=[.5,.5],N=48,R=(tt,rr,pet=0)=>Array.from({length:N},(_,i)=>{const a=i/N*6.28319,k=pet?1+pet*((i%4)<1?-1:(i%4)<2?0:1)*.5:1;return[(sg*x+Math.cos(a)*rr*k)*L,(y+Math.sin(a)*rr*k)*L,(.5-tt)*L]}),c=[R(t-.02,rd*1.05),R(t-.004,rd*1.06),R(t+.002,rd*1.02,.03),R(t+.046,rd*.84,.05),R(t+.045,rd*.78,.05),R(t+.012,rd*.86),R(t-.05,rd*.8)],sl=['frame','metal','metal','dark','metal','dark'];
+      for(let i=0;i<6;i++)for(let j=0;j<N;j++){const m=(j+1)%N;B.quad(sl[i],c[i][j],c[i+1][j],c[i+1][m],c[i][m],q,q,q,q)}const z=c[6],o=[sg*x*L,y*L,z[0][2]];for(let j=0;j<N;j++)B.tri('dark',o,z[(j+1)%N],z[j],q,q,q);
+      for(const f of[.35,.62]){for(let j=0;j<N;j++){const a=j/N*6.28319,b=(j+1)/N*6.28319,V=(w,k)=>[o[0]+Math.cos(w)*rd*L*k,o[1]+Math.sin(w)*rd*L*k,o[2]-.02*L];B.quad('metal',V(a,f),V(a,f+.05),V(b,f+.05),V(b,f),q,q,q,q)}}}
+    /* Kanzel: Glas, Rahmen, Wanne, Instrumentenbrett, Schleudersitz */
+    if(s.c){const[a,b,w,h,y]=s.c,m=a+(b-a)*.42,cs=[[a,w*.18,h*.05,y],[a+(b-a)*.2,w*.72,h*.55,y],[m,w,h*.95,y],[a+(b-a)*.7,w*.86,h*.72,y],[b,w*.25,h*.06,y+.004]];loft(B,L,cs,{slot:'glass',belly:'glass',front:'none',back:'glass'});
+      const d=dense(cs),near=t=>d.reduce((p,q)=>Math.abs(q[0]-t)<Math.abs(p[0]-t)?q:p),ring=(t,wd)=>{const c=near(t),N=22,z=[.5,.5],V=(k,o,k2)=>{const an=Math.PI*(-.06+1.12*k/N);return[Math.cos(an)*c[1]*o*L,(c[3]+Math.sin(an)*c[2]*o)*L,(.5-c[0]+k2)*L]};for(let k=0;k<N;k++){B.quad('frame',V(k,1.035,wd),V(k,1.035,-wd),V(k+1,1.035,-wd),V(k+1,1.035,wd),z,z,z,z);B.quad('frame',V(k,1.035,wd),V(k+1,1.035,wd),V(k+1,.95,wd),V(k,.95,wd),z,z,z,z);B.quad('frame',V(k,1.035,-wd),V(k,.95,-wd),V(k+1,.95,-wd),V(k+1,1.035,-wd),z,z,z,z);B.quad('dark',V(k,.95,wd),V(k+1,.95,wd),V(k+1,.95,-wd),V(k,.95,-wd),z,z,z,z)}};
+      const two=(b-a)>.185,f1=a+(b-a)*.27;ring(f1,.0032);ring(b-(b-a)*.09,.004);if(two)ring(a+(b-a)*.6,.0032);
+      const sill=y*L+.02,tz=t=>(.5-t)*L,tw=w*L*.78,fl=sill-Math.min(.85,h*L*1.1);
+      box(B,'tub',-tw,tw,fl-.02,fl,tz(b-(b-a)*.14),tz(a+(b-a)*.16));for(const q of[-1,1])box(B,'tub',q*tw-.015,q*tw+.015,fl,sill+.03,tz(b-(b-a)*.14),tz(a+(b-a)*.16));
+      const seat=t=>{const z=tz(t),sw=Math.min(.27,tw*.62),hd=sill+h*L*.6;box(B,'seat',-sw,sw,fl+.12,fl+.3,z-.12,z+.4);box(B,'seat',-sw,sw,fl+.2,hd-.24,z-.24,z-.1);box(B,'red',-sw*.55,sw*.55,hd-.26,hd-.02,z-.26,z-.08);box(B,'gear',-sw-.03,-sw,fl+.15,hd-.1,z-.24,z-.12);box(B,'gear',sw,sw+.03,fl+.15,hd-.1,z-.24,z-.12);box(B,'frame',-sw*.7,sw*.7,fl+.3,fl+.36,z-.08,z+.36)};
+      const dash=t=>{const z=tz(t);box(B,'dark',-tw*.8,tw*.8,fl+.35,sill+h*L*.2,z-.03,z+.16);box(B,'dark',-.09,.09,sill+h*L*.2,sill+h*L*.3,z-.02,z+.1);for(const q of[-.55,0,.55])box(B,'glass',q*tw*.7-.09,q*tw*.7+.09,sill-.12,sill+.05,z-.036,z-.03)};
+      dash(a+(b-a)*.25);seat(a+(b-a)*(two?.42:.55));if(two){dash(a+(b-a)*.58);seat(a+(b-a)*.77)}}
     if(s.gun)loft(B,L,[[-.035,.006,.006,-.034],[.03,.006,.006,-.034]],{slot:'metal',belly:'metal',front:'none',back:'dark'});
     if(!s.o&&!s.gun&&!s.face){const n=s.b[0];loft(B,L,[[n[0]-.03,.0009,.0009,n[3]||0],[n[0]+.01,.0016,.0016,n[3]||0]],{slot:'metal',belly:'metal',front:'none'})}
     /* Fahrwerk */
     const low=(t,x=0)=>{let y=(at(s.b,t,3)-at(s.b,t,2))*L;for(const i of s.i||[])if(!i.solid&&t>=i.s[0][0]&&t<=i.s[i.s.length-1][0])y=Math.min(y,(at(i.s,t,3)-at(i.s,t,2))*L);return y},belly=Math.min(...[.35,.45,.55,.65,.75].map(t=>low(t)));
     const cl=Math.max(.066*L,.92)*(s.p>1?1.12:1)*(L>30?.55:1),G=belly-cl,[gt,gx]=s.g,wr=Math.min(.5,.024*L+.06),X=Math.max(gx*hs,.055*L),nz=.21,ws=wingAt(s.w,Math.min(1,X/hs));
     const under=X/L>at(s.b,gt,1)&&gt>ws[0]?ws[2]*L:low(gt)*.6;
-    for(const sg of[1,-1]){const z=(.5-gt)*L;box(B,'gear',sg*X-.045,sg*X+.045,G+wr,under,z-.05,z+.05);box(B,'gear',sg*X-.03,sg*X+.03,G+wr*1.6,under-.1,z+.1,z+.15);wheel(B,sg*(X+.12),G+wr,z,wr,.22);box(B,'belly',sg*(X-.12)-.015,sg*(X-.12)+.015,Math.max(G+wr*2.2,under-.55),under,z-.3,z+.3)}
-    {const z=(.5-nz)*L,y=low(nz);box(B,'gear',-.04,.04,G+wr*.75,y+.1,z-.04,z+.04);wheel(B,-.11,G+wr*.75,z,wr*.75,.14);wheel(B,.11,G+wr*.75,z,wr*.75,.14);box(B,'belly',.13,.155,Math.max(G+wr*2.4,y-.5),y+.05,z-.32,z+.32)}
+    for(const sg of[1,-1])leg(B,sg*X,under,G,(.5-gt)*L,wr,.24,sg,L>30,1);
+    {const z=(.5-nz)*L,y=low(nz)+.1;leg(B,0,y,G,z,wr*.74,.15,1,1,0);for(const q of[-1,1]){box(B,'belly',q*.24-.012,q*.24+.012,Math.max(G+wr*1.9,y-.55),y,z-.1,z+.75);box(B,'red',q*.24-.014,q*.24+.014,Math.max(G+wr*1.9,y-.55)-.012,Math.max(G+wr*1.9,y-.55),z-.1,z+.75)}box(B,'glass',-.07,.07,G+wr*2,G+wr*2+.14,z+.05,z+.09)}
+    /* Antennen, Positionslichter, Kanonenrohr */
+    {const y=(at(s.b,.45,3)+at(s.b,.45,2))*L,z=.05*L;box(B,'frame',-.012,.012,y-.04,y+.26,z-.16,z+.06);const yb=belly;box(B,'frame',-.012,.012,yb-.2,yb+.04,.12*L-.1,.12*L+.06);const wt=s.w[s.w.length-1];for(const sg of[1,-1]){const w=(.5-(wt[1]+(wt[2]-wt[1])*.25))*L;box(B,sg>0?'red':'green',sg*hs-.05,sg*hs+.05,(wt[3]||0)*L-.03,(wt[3]||0)*L+.03,w-.14,w+.1)}}
     /* Aussenlasten: je zwei Traeger pro Seite */
     if(s.t)for(const sg of[1,-1]){const w=s.w[s.w.length-1];store(B,L,sg*(hs+.08),(w[3]||0)*L,(.5-(w[1]+w[2])/2)*L+.35,2.9,.064,'aam')}
     if(s.p||s.t){const D=(s.p||1)>=2?[[.36,'bomb'],[.55,'bomb'],[.74,'aam']]:[[.42,'aam'],[.64,'aam']];for(const[f,kind]of D){const w=wingAt(s.w,f),y=w[2]*L,z=(.5-(w[0]*.55+w[1]*.45))*L,big=kind==='bomb'?[2.2,.17]:[f<.5?3.6:2.9,f<.5?.09:.064];if(L>30)continue;for(const sg of[1,-1]){const x=sg*f*hs;box(B,'belly',x-.035,x+.035,y-.3,y,z-.55,z+.55);store(B,L,x,y-.3-big[1],z+.1,...big,kind)}}}
     C=cache[key]={B,G,meshes:null}}
+  const skin=()=>mats['u'+u]||=new T.MeshStandardMaterial({map:paintSkin({s,L,hs,C:PAL[pal],hard:pal==='splinter',metal:pal==='silver',nat,seed,num:String(seed%(nat==='ussr'||nat==='china'?90:900)+10),size:Math.min(innerWidth,innerHeight)<700?1024:2048}),roughness:pal==='silver'?.33:.58,metalness:pal==='silver'?.72:.16}),mt=sl=>sl==='skin'?skin():material(sl,pal,seed);
   const g=new T.Group();if(!C.meshes)C.meshes=Object.fromEntries(Object.keys(C.B.g).map(sl=>[sl,C.B.mesh(sl,material(sl,pal,seed),s.face?.98:.55).geometry])),C.B=null;
-  for(const sl in C.meshes){const m=new T.Mesh(C.meshes[sl],material(sl,pal,seed));m.castShadow=sl!=='glass';m.receiveShadow=true;if(sl==='glass')m.renderOrder=2;g.add(m)}
+  for(const sl in C.meshes){const m=new T.Mesh(C.meshes[sl],mt(sl));m.castShadow=sl!=='glass';m.receiveShadow=true;if(sl==='glass')m.renderOrder=2;g.add(m)}
   /* Flagge am Seitenleitwerk */
   const v=(s.v||[])[0];if(v&&flagTex){const h=v.s[v.s.length-1][0]*L*FH*.62,w=wingAt(v.s.map(q=>[q[0],q[1],q[2],0]),v.s[v.s.length-1][0]*.62),z=(.5-(w[0]*.45+w[1]*.55))*L,H=Math.min(.55,(w[1]-w[0])*L*.42),ca=Math.cos(v.c||0),sa=Math.sin(v.c||0);
     for(const side of v.x?[1,-1]:[1])for(const d of[1,-1]){const m=new T.Mesh(new T.PlaneGeometry(H*1.5,H),mats['fl'+nat]||=new T.MeshStandardMaterial({map:flagTex,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}));const x=(v.xs?v.x*hs:v.x*L)+h*sa,off=.05*Math.max(.3,L/16)+.02;m.position.set(side*(x+d*off*ca),v.y*L+h*ca-d*off*sa,z);m.rotation.set(0,d*side*Math.PI/2,0);m.rotation.order='ZYX';m.rotation.z=-side*(v.c||0);g.add(m)}}
