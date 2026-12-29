@@ -96,3 +96,5 @@ Zerstörte Flugfelder fehlen in `map_obj.json` (nur Bahnen über 1 km zählen, k
 Eroberungen: Depots und Flugfelder, deren Lager oder Bahn die Farbe wechselt, wechseln auch auf der Seite den Besitzer (`o.t0` = Besitzer am Anfang). Eskalationsstufe: `tally()` zählt die Punkte aus dem Kampfprotokoll, Schwellen 2500, 6000 und 15000 aus der Missionsdatei. Für die Zeit vor dem Verbinden rechnet `RATE`, das ist ein Schätzwert. Die Stufe stellt die Spielphase ein (0 Early, 1 Mid, 2 und 3 Late).
 
 Eigene Modelle (`js/models.js`) bekommen ihre Außenhaut aus `js/skin.js`: eine Zeichnung je Flugzeug mit Tarnung, Blechen, Rudern, Hoheitszeichen und Nummer. Die Halle (`js/hangar.js`) zeichnet nur bei Bewegung, senkt dabei bei Bedarf die Auflösung, rechnet Schatten nur bei Änderungen neu und zeigt entfernte Flugzeuge mit der Fernstufe (Netz `lo` in den GLB-Dateien).
+
+Die Aufnahmen in `sounds/` stammen von elevenlabs.io (Multilingual v2, Stimme Jacob L., Gratis-Tarif): nur nicht kommerziell und mit Nennung. Vor einem Verkauf mit bezahltem Tarif neu erzeugen.
