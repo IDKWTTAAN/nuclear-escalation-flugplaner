@@ -287,3 +287,4 @@ body.lp #top{height:54px;padding:0 16px;flex-wrap:nowrap}
 #right>*{transition:opacity .15s}#right.calc>*{opacity:.45;transition-delay:.12s}
 button,select,summary{touch-action:manipulation}button:active{transform:translateY(1px)}
 .warnm{margin:10px 0 14px}.warnm .seg{margin:7px 0}.warnm .mu{font-size:14px}.gl li{display:flex;gap:10px}.gl b{min-width:92px}
+.fell{margin:16px 20px 4px;padding:14px 16px;border:1px solid #ff9d3a;border-radius:9px;background:#ff9d3a14}.fell p{margin:5px 0 10px}#live .fell{margin:0 0 14px}.lnk{background:none;border:0;padding:0;color:var(--ye,#f3c552);text-decoration:underline;font:inherit;cursor:pointer}button.x{background:none;border:0;font-size:20px;line-height:1;padding:4px 8px;color:inherit;cursor:pointer}

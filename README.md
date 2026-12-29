@@ -98,3 +98,7 @@ Eroberungen: Depots und Flugfelder, deren Lager oder Bahn die Farbe wechselt, we
 Eigene Modelle (`js/models.js`) bekommen ihre Außenhaut aus `js/skin.js`: eine Zeichnung je Flugzeug mit Tarnung, Blechen, Rudern, Hoheitszeichen und Nummer. Die Halle (`js/hangar.js`) zeichnet nur bei Bewegung, senkt dabei bei Bedarf die Auflösung, rechnet Schatten nur bei Änderungen neu und zeigt entfernte Flugzeuge mit der Fernstufe (Netz `lo` in den GLB-Dateien).
 
 Die Aufnahmen in `sounds/` stammen von elevenlabs.io (Multilingual v2, Stimme Jacob L., Gratis-Tarif): nur nicht kommerziell und mit Nennung. Vor einem Verkauf mit bezahltem Tarif neu erzeugen.
+
+## Lernen aus Abschüssen
+
+`js/learn.js`: Verschwindet das eigene Flugzeug im Flug, sucht die Seite im Kampfprotokoll den Schützen. SAM oder Jäger: Stelle wird je Karte und Seite gemerkt (`nefp-learn` im Browser). Steht nichts im Protokoll, fragt sie nach. Die Stelle zählt danach wie eine Stellung mit gut 5 km Wirkung, in jeder Spielphase, stärker mit jedem weiteren Abschuss, nach sechs Wochen halb, und nicht, solange die schuldige Stellung zerstört ist. War die Stellung fälschlich als zerstört markiert, wird das korrigiert. Dazu merkt sie sich Flugabwehr, die in zwei Gefechten am selben Fleck stand.

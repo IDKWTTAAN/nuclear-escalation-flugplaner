@@ -102,9 +102,9 @@ class Engine{
     if(st.avoid){const F=this.field({...st,avoid:null}),m=F.m,tot=F.tot.map(q=>q.slice()),s=m.def.half*.075,R=Math.ceil(2*s/m.cell);
       for(const p of st.avoid){const ci=Math.floor((p[0]+m.def.half)/m.cell),cj=Math.floor((p[1]+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-p[0])**2+((j+.5)*m.cell-m.def.half-p[1])**2;if(d2<s*s*4){const v=.05*Math.exp(-d2/(2*s*s));for(let l=0;l<3;l++)tot[l][j*N+i]+=v}}}
       return{...F,tot,nets:null}}
-    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.dead,st.P,st.mv]);
+    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.learn,st.dead,st.P,st.mv]);
     if(this.fk===key)return this.fv;
-    const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st),{sam,qa,qb,net}=this.samField(st,m,P,T),tot=[0,1,2].map(()=>new Float32Array(N*N));this.net=net;
+    const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st),{sam:sam0,qa,qb,net}=this.samField(st,m,P,T),sam=this.learn(st,m,sam0),tot=[0,1,2].map(()=>new Float32Array(N*N));this.net=net;
     const fa=P.a2a?.8:1;
     for(let c=0;c<N*N;c++){const rg=Math.min(1,m.r[c]/900);
       tot[0][c]=sam[0][c]+F.f[c]*.05*fa+(m.wa[c]?0:.004+.03*rg);
@@ -112,6 +112,10 @@ class Engine{
       tot[2][c]=sam[2][c]+F.f[c]*.10*fa}
     this.fk=key;return this.fv={T,F,sam,tot,m,qa,qb};
   }
+  /* Stellen, an denen es schon einmal schiefging: wie eine Stellung mit gut 5 km Wirkung, in jeder Hoehe */
+  learn(st,m,sam){if(!st.learn?.length)return sam;const o=sam.map(a=>a.slice()),s=4500,R=Math.ceil(2.6*s/m.cell);
+    for(const [x,z,w] of st.learn){const ci=Math.floor((x+m.def.half)/m.cell),cj=Math.floor((z+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-x)**2+((j+.5)*m.cell-m.def.half-z)**2,v=.17*w*Math.exp(-d2/(2*s*s));if(v>.002)for(let l=0;l<3;l++)o[l][j*N+i]+=v}}
+    return o}
   /* Gefahr durch Luftabwehr. Haengt nicht an der Spielphase. Faellt nur eine Stellung weg, wird sie abgezogen statt alles neu zu rechnen */
   samField(st,m,P,T){
     const base=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,P,st.mv]),dead=(st.dead||[]).slice().sort((a,b)=>a-b),dk=dead.join(),C=this.sc||=[];
@@ -340,7 +344,8 @@ class Engine{
       for(const t of F.T){let sd=0,dd=1e9,mt=1e5;const net=t.k==='arh'&&t.r>=28000&&this.net[l][c];
         for(const q of t.pts){const d=Math.hypot(x-q[0],z-q[1]);if(d>=t.r)continue;if(d<dd)dd=d;if(d<t.min*.8)continue;const pol=this.polar(m,q[0],q[1],t.r),k=Math.min(pol.n-1,Math.floor(d/STEP)),az=Math.round((Math.atan2(x-q[0],z-q[1])/(2*Math.PI)+1)*AZ)%AZ,lim=pol.t[az*pol.n+k];if(t.k!=='gun'&&d<this.reach(t,0))mt=Math.min(mt,lim-gh);if(alt>=lim)sd=1;else if(net&&!sd)sd=.45}
         if(dd>1e8)continue;top=Math.min(top,mt);if(!sd||dd>=this.reach(t,l))continue;const q=dd/t.r,w=sd*this.lam(t,l,st.P)*(q<.6?1:1-(q-.6)*1.75);v+=w;if(w>bv){bv=w;b=[t.oi,Math.round(dd),t.k]}}
-      return{l:Engine.cls(v),v,b,agl:Math.round(agl),gh:Math.round(gh),top:Math.round(top),wa:m.wa[c],out:x<A[0]||x>A[2]||z<A[1]||z>A[3]?1:0}})}
+      let le=0;for(const[lx,lz,lw]of st.learn||[]){const e=.17*lw*Math.exp(-((x-lx)**2+(z-lz)**2)/(2*4500**2));v+=e;if(e>.07)le=1}
+      return{l:Engine.cls(v),v,b,le,agl:Math.round(agl),gh:Math.round(gh),top:Math.round(top),wa:m.wa[c],out:x<A[0]||x>A[2]||z<A[1]||z>A[3]?1:0}})}
   heat(st,l){const F=this.field(st);return{sam:F.sam[l].slice(),air:F.F.f.slice(),lines:F.F.lines,n:N}}
 }
 if(typeof module!=='undefined')module.exports={Engine,N,HN};
