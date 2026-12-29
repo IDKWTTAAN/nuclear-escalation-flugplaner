@@ -15,7 +15,7 @@ class Engine{
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){let mx=0,mn=1e9,ws=0,n=0,sm=0,bs=1e9,bx=0,by=0;const mi=(i+.5)*k,mj=(j+.5)*k;
       for(let y=Math.floor(j*k);y<Math.min(HN,(j+1)*k);y++)for(let x=Math.floor(i*k);x<Math.min(HN,(i+1)*k);x++){const v=h[y*HN+x],q=v+Math.hypot(x-mi,y-mj)*.4;sm+=v;mx=Math.max(mx,v);mn=Math.min(mn,v);if(q<bs){bs=q;bx=x;by=y}ws+=w[y*HN+x];n++}
       const e=j*N+i;g[e]=sm/n;g0[e]=h[by*HN+bx];lx[e]=(bx+.5)*px-def.half;lz[e]=(by+.5)*px-def.half;r[e]=mx-mn;wa[e]=ws>n/2?1:0}
-    Object.assign(m,{g,g0,lx,lz,r,wa,cell:c});this.cache={};this.cn=0;
+    Object.assign(m,{g,g0,lx,lz,r,wa,cell:c});
   }
   H(m,x,z){const s=HN/(2*m.def.half);let i=(x+m.def.half)*s,j=(z+m.def.half)*s;i=i<0?0:i>HN-1?HN-1:i|0;j=j<0?0:j>HN-1?HN-1:j|0;return m.h[j*HN+i]}
   alt(m,l,c){const g=m.g[c];return l===0?m.g0[c]+(m.wa[c]?SEA:LAND):l===1?Math.max(2500,g+700):Math.max(9000,g+2500)}
@@ -85,55 +85,75 @@ class Engine{
   each(m,t,P,layers,cb){
     const h=m.def.half,la=layers.map(l=>this.lam(t,l,P)*(t.pts.length>1?.95:1));
     // Schiffe fahren ihre Route ab: je Zelle zaehlt die gefaehrlichste Position
-    const best=t.pts.length>1?layers.map(()=>new Map()):null;
-    for(const p of t.pts){const pol=this.polar(m,p[0],p[1],t.r),R=Math.ceil(t.r/m.cell),ci=Math.floor((p[0]+h)/m.cell),cj=Math.floor((p[1]+h)/m.cell);
+    const many=t.pts.length>1,NN=N*N,ly=layers.length,bv=many&&new Float32Array(NN*ly),bx=many&&new Float32Array(NN*ly),bz=many&&new Float32Array(NN*ly);
+    const near=t.min*.8,arh=t.k==='arh'&&t.r>=28000&&this.net,rch=layers.map(l=>this.reach(t,l));
+    for(const p of t.pts){const pol=this.polar(m,p[0],p[1],t.r),pt=pol.t,pn=pol.n,R=Math.ceil(t.r/m.cell),ci=Math.floor((p[0]+h)/m.cell),cj=Math.floor((p[1]+h)/m.cell);
       for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){
-        const c=j*N+i;
-        for(let y=0;y<layers.length;y++){const l=layers[y],x=l?(i+.5)*m.cell-h:m.lx[c],z=l?(j+.5)*m.cell-h:m.lz[c],d=Math.hypot(x-p[0],z-p[1]),a=this.alt(m,l,c),R3=this.reach(t,l),d3=Math.hypot(d,a-pol.h0);
-          if(d3>R3||d3<t.min*.8)continue;let vis=1;if(!this.see(pol,x,z,a)){if(t.k==='arh'&&t.r>=28000&&this.net&&this.net[l][c])vis=.45;else continue}
-          const q=d3/R3,v=vis*la[y]*(q<.6?1:1-(q-.6)*1.75),sx=(p[0]-x)/(d||1),sz=(p[1]-z)/(d||1);
-          if(best){const b=best[y].get(c);if(!b||b[0]<v)best[y].set(c,[v,sx,sz])}else cb(c,l,v,sx,sz)}}}
-    if(best)best.forEach((M,y)=>M.forEach((b,c)=>cb(c,layers[y],b[0],b[1],b[2])));
+        const c=j*N+i;let az=-1,hi=0;
+        for(let y=0;y<ly;y++){const l=layers[y],low=l===0,dx=(low?m.lx[c]:(i+.5)*m.cell-h)-p[0],dz=(low?m.lz[c]:(j+.5)*m.cell-h)-p[1],d2=dx*dx+dz*dz,R3=rch[y];if(d2>R3*R3)continue;
+          const a=this.alt(m,l,c),da=a-pol.h0,d3=Math.sqrt(d2+da*da);if(d3>R3||d3<near)continue;const d=Math.sqrt(d2);
+          if(az<0||low||!hi){az=(Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*AZ))%AZ;hi=low?0:1}
+          let vis=1;if(a<pt[az*pn+Math.min(pn-1,Math.floor(d/STEP))]){if(arh&&this.net[l][c])vis=.45;else continue}
+          const q=d3/R3,v=vis*la[y]*(q<.6?1:1-(q-.6)*1.75),sx=-dx/(d||1),sz=-dz/(d||1);
+          if(many){const e=y*NN+c;if(bv[e]<v){bv[e]=v;bx[e]=sx;bz[e]=sz}}else cb(c,l,v,sx,sz)}}}
+    if(many)for(let e=0;e<bv.length;e++)if(bv[e])cb(e%NN,layers[(e/NN)|0],bv[e],bx[e],bz[e]);
   }
   field(st){
-    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.dead,st.P,st.avoid,st.mv]);
+    if(st.avoid){const F=this.field({...st,avoid:null}),m=F.m,tot=F.tot.map(q=>q.slice()),s=m.def.half*.075,R=Math.ceil(2*s/m.cell);
+      for(const p of st.avoid){const ci=Math.floor((p[0]+m.def.half)/m.cell),cj=Math.floor((p[1]+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-p[0])**2+((j+.5)*m.cell-m.def.half-p[1])**2;if(d2<s*s*4){const v=.05*Math.exp(-d2/(2*s*s));for(let l=0;l<3;l++)tot[l][j*N+i]+=v}}}
+      return{...F,tot,nets:null}}
+    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.dead,st.P,st.mv]);
     if(this.fk===key)return this.fv;
-    const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st);
-    const sam=[0,1,2].map(()=>new Float32Array(N*N)),tot=[0,1,2].map(()=>new Float32Array(N*N));
-    // Radarverbund: Raketen mit eigenem Suchkopf treffen auch hinter dem Berg, wenn ein anderes Radar das Ziel sieht
-    this.net=[0,1,2].map(()=>new Uint8Array(N*N));const RD=[];
-    this.obs(st).forEach((o,i)=>{if(o.t!==st.team&&!o.me&&['ewr','sam_l','sam_s'].includes(o.k)&&!(st.dead||[]).includes(i))RD.push([o.x,o.z,o.k==='ewr'?70000:40000])});
-    if(T.some(t=>t.k==='arh'&&t.r>=28000))for(const [x0,z0,R] of RD){const pol=this.polar(m,x0,z0,R);for(let c=0;c<N*N;c++)for(let l=0;l<3;l++){if(this.net[l][c])continue;const x=l?(c%N+.5)*m.cell-m.def.half:m.lx[c],z=l?(((c/N)|0)+.5)*m.cell-m.def.half:m.lz[c];if(Math.hypot(x-x0,z-z0)<R&&this.see(pol,x,z,this.alt(m,l,c)))this.net[l][c]=1}}
-    const qa=[0,1,2].map(()=>new Float32Array(N*N)),qb=[0,1,2].map(()=>new Float32Array(N*N));
-    for(const t of T){const am=t.k==='sarh'||t.k==='arh'?(t.o.k==='ship'?.88:.6):0;
-      this.each(m,t,P,[0,1,2],(c,l,v,sx,sz)=>{sam[l][c]+=v;if(am){qa[l][c]+=v*am*(sx*sx-sz*sz);qb[l][c]+=v*am*2*sx*sz}})}
+    const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st),{sam,qa,qb,net}=this.samField(st,m,P,T),tot=[0,1,2].map(()=>new Float32Array(N*N));this.net=net;
     const fa=P.a2a?.8:1;
     for(let c=0;c<N*N;c++){const rg=Math.min(1,m.r[c]/900);
       tot[0][c]=sam[0][c]+F.f[c]*.05*fa+(m.wa[c]?0:.004+.03*rg);
       tot[1][c]=sam[1][c]+F.f[c]*.11*fa;
       tot[2][c]=sam[2][c]+F.f[c]*.10*fa}
-    if(st.avoid)for(const p of st.avoid)for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i+.5)*m.cell-m.def.half,z=(j+.5)*m.cell-m.def.half,s=m.def.half*.075,d2=(x-p[0])**2+(z-p[1])**2;if(d2<s*s*4)for(let l=0;l<3;l++)tot[l][j*N+i]+=.05*Math.exp(-d2/(2*s*s))}
     this.fk=key;return this.fv={T,F,sam,tot,m,qa,qb};
   }
+  /* Gefahr durch Luftabwehr. Haengt nicht an der Spielphase. Faellt nur eine Stellung weg, wird sie abgezogen statt alles neu zu rechnen */
+  samField(st,m,P,T){
+    const base=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,P,st.mv]),dead=(st.dead||[]).slice().sort((a,b)=>a-b),dk=dead.join(),C=this.sc||=[];
+    const hit=C.find(q=>q.base===base&&q.dk===dk&&q.m===m);if(hit){C.splice(C.indexOf(hit),1);C.unshift(hit);return hit}
+    // Radarverbund: Raketen mit eigenem Suchkopf treffen auch hinter dem Berg, wenn ein anderes Radar das Ziel sieht
+    const RD=[];this.obs(st).forEach((o,i)=>{if(o.t!==st.team&&!o.me&&['ewr','sam_l','sam_s'].includes(o.k)&&!dead.includes(i))RD.push([o.x,o.z,o.k==='ewr'?70000:40000])});
+    const linked=T.some(t=>t.k==='arh'&&t.r>=28000),rk=linked?RD.join('|'):'',tk=t=>t.oi+t.k,have=new Set(T.map(tk));
+    const old=C.find(q=>q.base===base&&q.m===m&&q.rk===rk&&T.every(t=>q.ids.has(tk(t)))&&q.T.length-T.length<=6);
+    const mk=()=>[0,1,2].map(()=>new Float32Array(N*N)),cp=q=>q.map(a=>a.slice()),sam=old?cp(old.sam):mk(),qa=old?cp(old.qa):mk(),qb=old?cp(old.qb):mk();
+    let net=old?.net;if(!net){net=[0,1,2].map(()=>new Uint8Array(N*N));
+      if(linked)for(const [x0,z0,R] of RD){const pol=this.polar(m,x0,z0,R);for(let c=0;c<N*N;c++)for(let l=0;l<3;l++){if(net[l][c])continue;const x=l?(c%N+.5)*m.cell-m.def.half:m.lx[c],z=l?(((c/N)|0)+.5)*m.cell-m.def.half:m.lz[c];if(Math.hypot(x-x0,z-z0)<R&&this.see(pol,x,z,this.alt(m,l,c)))net[l][c]=1}}}
+    this.net=net;const g=old?-1:1;
+    for(const t of old?old.T.filter(t=>!have.has(tk(t))):T){const am=g*(t.k==='sarh'||t.k==='arh'?(t.o.k==='ship'?.88:.6):0);
+      this.each(m,t,P,[0,1,2],(c,l,v,sx,sz)=>{sam[l][c]+=g*v;if(am){qa[l][c]+=v*am*(sx*sx-sz*sz);qb[l][c]+=v*am*2*sx*sz}})}
+    if(old)for(const a of sam)for(let c=0;c<a.length;c++)if(a[c]<1e-5)a[c]=0;
+    const r={base,dk,m,rk,T,ids:have,sam,qa,qb,net};C.unshift(r);C.length=Math.min(C.length,3);return r}
   cellOf(m,x,z){const f=v=>Math.max(0,Math.min(N-1,Math.floor((v+m.def.half)/m.cell)));return f(z)*N+f(x)}
   /* Dijkstra ueber Zellen x Ebenen. src: [[Knoten,Kosten]] */
-  dijkstra(F,src,w){
-    const m=F.m,n=N*N*3,dist=new Float32Array(n).fill(1e9),prev=new Int32Array(n).fill(-1),pure=new Float32Array(n),km=m.cell/1000;
-    const A=m.def.area,ax0=(A[0]+m.def.half)/m.cell,az0=(A[1]+m.def.half)/m.cell,ax1=(A[2]+m.def.half)/m.cell,az1=(A[3]+m.def.half)/m.cell;
-    const B=.012/w,hp=[],hk=[]; // B: Grundkosten je km (Umweg kostet Zeit)
-    const push=(k,v)=>{let i=hp.length;hp.push(v);hk.push(k);while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hp[i]=hp[p];hk[i]=hk[p];i=p}hp[i]=v;hk[i]=k};
-    const pop=()=>{const v=hp[0],lk=hk.pop(),lv=hp.pop(),L=hp.length;if(L){let i=0;for(;;){let c=2*i+1;if(c>=L)break;if(c+1<L&&hk[c+1]<hk[c])c++;if(hk[c]>=lk)break;hp[i]=hp[c];hk[i]=hk[c];i=c}hp[i]=lv;hk[i]=lk}return v};
+  dijkstra(F,src,w,{rev=0,stop=null}={}){
+    /* rev: rueckwaerts gerechnet, dist ist dann der Weg vom Knoten zur Quelle. stop: fertig, sobald diese Knoten stehen */
+    const m=F.m,NN=N*N,n=NN*3,dist=new Float32Array(n).fill(1e9),prev=new Int32Array(n).fill(-1),pure=new Float32Array(n),km=m.cell/1000;
+    const A=m.def.area,h=m.def.half,ax0=Math.max(1,Math.ceil((A[0]+h)/m.cell)),az0=Math.max(1,Math.ceil((A[1]+h)/m.cell)),ax1=Math.min(N-2,Math.floor((A[2]+h)/m.cell)),az1=Math.min(N-2,Math.floor((A[3]+h)/m.cell));
+    const B=.012/w;let cap=1<<17,hp=new Int32Array(cap),hk=new Float64Array(cap),len=0;
+    const push=(k,v)=>{if(len===cap){cap*=2;const a=new Int32Array(cap),b=new Float64Array(cap);a.set(hp);b.set(hk);hp=a;hk=b}let i=len++;while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hp[i]=hp[p];hk[i]=hk[p];i=p}hp[i]=v;hk[i]=k};
+    const pop=()=>{const v=hp[0],L=--len;if(L){const lk=hk[L],lv=hp[L];let i=0;for(;;){let c=2*i+1;if(c>=L)break;if(c+1<L&&hk[c+1]<hk[c])c++;if(hk[c]>=lk)break;hp[i]=hp[c];hk[i]=hk[c];i=c}hp[i]=lv;hk[i]=lk}return v};
     for(const [s,c] of src)if(c<dist[s]){dist[s]=c;push(c,s)}
-    const done=new Uint8Array(n),NN=N*N;
-    while(hp.length){const u=pop();if(done[u])continue;done[u]=1;const l=(u/NN)|0,c=u-l*NN,i=c%N,j=(c/N)|0,du=dist[u],tl=F.tot[l],xa=F.qa[l],xb=F.qb[l];
-      for(const D of DIRS){const a=i+D[0],b=j+D[1];if(a<1||b<1||a>=N-1||b>=N-1||a<ax0||a>ax1||b<az0||b>az1)continue;
-        const q=b*N+a,v=l*NN+q;if(done[v])continue;const L2=D[0]*D[0]+D[1]*D[1],ca=(D[0]*D[0]-D[1]*D[1])/L2/2,cb=D[0]*D[1]/L2,g=Math.max(0,(tl[c]+tl[q])/2+(xa[c]+xa[q])*ca+(xb[c]+xb[q])*cb),nd=du+D[2]*km*(B+g);if(nd<dist[v]){dist[v]=nd;prev[v]=u;pure[v]=pure[u]+D[2]*km*g;push(nd,v)}}
-      for(const k of [l-1,l+1]){if(k<0||k>2)continue;const need=k>l?(l?14:9):(l===2?9:5),nc=Math.max(2,Math.round(need/km));
-        for(let q=0;q<8;q++){const D=DIRS[q],s=Math.max(1,Math.round(nc/D[2])),a=i+D[0]*s,b=j+D[1]*s;if(a<1||b<1||a>=N-1||b>=N-1||a<ax0||a>ax1||b<az0||b>az1)continue;
-          const v=k*NN+b*N+a;if(done[v])continue;let t=0;for(let y=1;y<=s;y++){const e=(j+D[1]*y)*N+i+D[0]*y;t+=F.tot[y<=s/2?l:k][e]}
-          const nd=du+D[2]*km*(s*B+t)+(k>l?.02:.004);if(nd<dist[v]){dist[v]=nd;prev[v]=u;pure[v]=pure[u]+D[2]*km*t;push(nd,v)}}}}
+    const done=new Uint8Array(n),K=DIRS.length,dn=DIRS.map(D=>D[1]*N+D[0]),dc=DIRS.map(D=>D[2]*km),da=DIRS.map(D=>(D[0]*D[0]-D[1]*D[1])/(D[0]*D[0]+D[1]*D[1])/2),db=DIRS.map(D=>D[0]*D[1]/(D[0]*D[0]+D[1]*D[1]));
+    let left=0;const want=stop&&new Uint8Array(n);if(stop)for(const u of stop)if(!want[u]){want[u]=1;left++}
+    while(len){const u=pop();if(done[u])continue;done[u]=1;if(want&&want[u]&&!--left)break;const l=(u/NN)|0,c=u-l*NN,i=c%N,j=(c/N)|0,du=dist[u],pu=pure[u],o=l*NN,tl=F.tot[l],xa=F.qa[l],xb=F.qb[l],t0=tl[c],a0=xa[c],b0=xb[c];
+      for(let y=0;y<K;y++){const a=i+DIRS[y][0],b=j+DIRS[y][1];if(a<ax0||a>ax1||b<az0||b>az1)continue;
+        const q=c+dn[y],v=o+q;if(done[v])continue;const g=(t0+tl[q])/2+(a0+xa[q])*da[y]+(b0+xb[q])*db[y],r=g>0?dc[y]*g:0,nd=du+dc[y]*B+r;if(nd<dist[v]){dist[v]=nd;prev[v]=u;pure[v]=pu+r;push(nd,v)}}
+      for(let e=-1;e<2;e+=2){const k=l+e;if(k<0||k>2)continue;const fr=rev?k:l,to=rev?l:k,need=to>fr?(fr?14:9):(fr===2?9:5),nc=Math.max(2,Math.round(need/km));
+        for(let q=0;q<8;q++){const D=DIRS[q],s=Math.max(1,Math.round(nc/D[2])),a=i+D[0]*s,b=j+D[1]*s;if(a<ax0||a>ax1||b<az0||b>az1)continue;
+          const v=k*NN+b*N+a;if(done[v])continue;let t=0;
+          if(rev)for(let y=1;y<=s;y++)t+=F.tot[y<=s/2?k:l][c+dn[q]*(s-y)];else for(let y=1;y<=s;y++)t+=F.tot[y<=s/2?l:k][c+dn[q]*y];
+          const r=dc[q]*t,nd=du+dc[q]*s*B+r+(to>fr?.02:.004);if(nd<dist[v]){dist[v]=nd;prev[v]=u;pure[v]=pu+r;push(nd,v)}}}}
     return {dist,prev,pure};
   }
+  /* Wegenetz von allen Startfeldern (oder rueckwaerts zu allen Plaetzen). Es gilt fuer jedes Ziel und jede Waffe */
+  net_(st,F,w,home){
+    if(home)st={...st,spawn:-2};const S=this.spawns(st,F),src=S.map(([o])=>[this.cellOf(F.m,o.x,o.z),0]),k=[w,home?1:0,...src.map(q=>q[0])].join(),C=F.nets||=new Map();
+    let G=C.get(k);if(!G){if(C.size>9)C.delete(C.keys().next().value);G=this.dijkstra(F,src,w,{rev:home});C.set(k,G)}return G}
   /* Abwurf-/Startpunkte: [Ebene, minKm, maxKm, Sichtlinie noetig] */
   static release(k,w){
     const r=(w&&w.r||0)/1000,lo=(w&&w.l||0)/1000;
@@ -187,9 +207,8 @@ class Engine{
   }
   cands(st,o,roles){const role=Engine.roleFor(o.k),b=this.band(st,o);return(roles[role]||[]).filter(c=>c.b==null||c.b===b)}
   rank(st,roles){
-    const F=this.field(st),W=1.6,S=this.spawns(st,F);
-    const key=this.fk+'|'+st.spawn+'|'+st.from+'|'+st.P.cv+JSON.stringify(st.mv||0);if(this.rk!==key){this.rk=key;this.rv=this.dijkstra(F,S.map(([o])=>[this.cellOf(F.m,o.x,o.z),0]),W)}
-    const G=this.rv,res=[];
+    const F=this.field(st),W=2.4,mk=JSON.stringify([this.fk,st.spawn,st.from,st.mv,roles]);if(this.mk===mk)return this.mv;
+    const G=this.net_(st,F,W),res=[];
     this.obs(st).forEach((o,oi)=>{
       if(o.t===st.team||o.me&&!o.live||![...(o.live?['convoy','column','ship']:[]),'sam_s','sam_l','ewr','fuel','ammo','base','airfield','main','strong','cover','spaa','mlrs','tbm','coast'].includes(o.k)||st.dead&&st.dead.includes(oi))return;
       const role=Engine.roleFor(o.k),pts=this.points(st,o),far=this.isArh(st,o);let top=null;
@@ -202,7 +221,7 @@ class Engine{
     // die besten Ziele genau nachrechnen, damit Liste und Route dasselbe sagen
     for(const q of res.slice(0,8)){const o=this.obs(st)[q.oi],r=this.route(st,q.oi,q.c,'safe');if(r){q.risk=r.risk;q.score=q.pts**.6*this.fit(st,o,q.role,q.c)*Math.exp(-q.risk*.9)}}
     for(const q of res)delete q.c;
-    res.sort((a,b)=>b.score-a.score);return res;
+    res.sort((a,b)=>b.score-a.score);this.mk=mk;return this.mv=res;
   }
   band(st,o){const C=this.data.comps[o.e[st.era]],b=[];for(const [u] of C){const a=this.data.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
   isArh(st,o){return this.data.comps[o.e[st.era]].some(([u])=>(this.data.aa[u]||{w:[]}).w.some(w=>w.k==='arh'))}
@@ -215,15 +234,15 @@ class Engine{
   /* Komplette Route */
   route(st,oi,L,mode){
     const w={safe:2.4,alt:2,fast:.45}[mode]||1.6,F=this.field(st),m=F.m,o=this.obs(st)[oi];
-    const S=this.spawns(st,F),G=this.dijkstra(F,S.map(([q])=>[this.cellOf(m,q.x,q.z),0]),w);
-    const rel=Engine.release(L.k,{...L.w,far:this.isArh(st,o)});
-    let best=-1,bc=1e9;for(const [u,d] of this.relCells(F,st,o,rel)){const c=G.dist[u]+this.pop(F,u,L.k)+d/1000*.0015;if(c<bc){bc=c;best=u}}
-    if(best<0)return null;
+    const S=this.spawns(st,F),rel=Engine.release(L.k,{...L.w,far:this.isArh(st,o)}),R=this.relCells(F,st,o,rel);if(!R.length)return null;
+    const G=st.avoid?this.dijkstra(F,S.map(([q])=>[this.cellOf(m,q.x,q.z),0]),w,{stop:R.map(q=>q[0])}):this.net_(st,F,w);
+    let best=-1,bc=1e9;for(const [u,d] of R){const c=G.dist[u]+this.pop(F,u,L.k)+d/1000*.0015;if(c<bc){bc=c;best=u}}
+    if(best<0||bc>=1e8)return null;
     const path=[];for(let u=best;u>=0;u=G.prev[u])path.push(u);path.reverse();
-    // Abflug: eigene Karte ab Abwurfpunkt, zu einem beliebigen eigenen Platz
-    const homes=this.spawns({...st,spawn:-2},F),B=this.dijkstra(F,[[best,0]],w);
-    let hb=-1,hc=1e9,ho=null;for(const [q,i] of homes){const c=this.cellOf(m,q.x,q.z);if(B.dist[c]<hc){hc=B.dist[c];hb=c;ho=i}}
-    const back=[];for(let u=hb;u>=0;u=B.prev[u])back.push(u);back.reverse();
+    // Abflug ab Abwurfpunkt zu einem beliebigen eigenen Platz: rueckwaerts von den Plaetzen gerechnet
+    const homes=this.spawns({...st,spawn:-2},F),B=st.avoid?this.dijkstra(F,homes.map(([q])=>[this.cellOf(m,q.x,q.z),0]),w,{rev:1,stop:[best]}):this.net_(st,F,w,1);
+    const back=[];if(B.dist[best]<1e8)for(let u=best;u>=0;u=B.prev[u])back.push(u);else back.push(best);
+    const hb=back[back.length-1]%(N*N),ho=homes.map(([q,i])=>[Math.abs(this.cellOf(m,q.x,q.z)-hb),i]).sort((a,b)=>a[0]-b[0])[0][1];
     const start=S.map(([q,i])=>[Math.abs(this.cellOf(m,q.x,q.z)-path[0]%(N*N)),i]).sort((a,b)=>a[0]-b[0])[0][1],so=start<0?{x:st.from[0],z:st.from[1]}:this.obs(st)[start],h=this.obs(st)[ho];
     const inn=this.simplify(F,path),out=this.simplify(F,back);
     inn[0].x=so.x;inn[0].z=so.z;out[out.length-1].x=h.x;out[out.length-1].z=h.z;
@@ -232,8 +251,8 @@ class Engine{
   /* Vergleich der eigenen Startfelder fuer dieses Ziel: einmal rueckwaerts vom Abwurfpunkt rechnen */
   starts(st,oi,L){
     const F=this.field(st),m=F.m,o=this.obs(st)[oi],src=this.relCells(F,st,o,Engine.release(L.k,{...L.w,far:this.isArh(st,o)})).map(([u,d])=>[u,this.pop(F,u,L.k)+d/1000*.0015]);
-    if(!src.length)return[];const G=this.dijkstra(F,src,2.4),pu=new Map(src);
-    return this.spawns({...st,spawn:-2},F).map(([q,i])=>{const c=this.cellOf(m,q.x,q.z);let km=0,u=c;if(G.dist[c]>=1e8)return null;while(G.prev[u]>=0){const v=G.prev[u],A=this.pt(m,u),B=this.pt(m,v);km+=Math.hypot(A.x-B.x,A.z-B.z)/1000;u=v}
+    if(!src.length)return[];const pu=new Map(src),SP=this.spawns({...st,spawn:-2},F),G=this.dijkstra(F,src,2.4,{rev:1,stop:SP.map(([q])=>this.cellOf(m,q.x,q.z))});
+    return SP.map(([q,i])=>{const c=this.cellOf(m,q.x,q.z);let km=0,u=c;if(G.dist[c]>=1e8)return null;while(G.prev[u]>=0){const v=G.prev[u],A=this.pt(m,u),B=this.pt(m,v);km+=Math.hypot(A.x-B.x,A.z-B.z)/1000;u=v}
       return{i,risk:+(G.pure[c]+pu.get(u)).toFixed(3),km:Math.round(km)}}).filter(Boolean).sort((a,b)=>a.risk-b.risk);
   }
   pt(m,u){const l=(u/(N*N))|0,c=u-l*N*N;return l===0?{x:m.lx[c],z:m.lz[c],l}:{x:(c%N+.5)*m.cell-m.def.half,z:(((c/N)|0)+.5)*m.cell-m.def.half,l}}

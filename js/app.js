@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=19';
+const VER='?v=20';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -104,8 +104,10 @@ const roleOf=k=>k==='ship'?'sea':k==='convoy'||k==='column'?'cas':k==='sam_s'||k
 const st=()=>({map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:kills[killKey()]||[],dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.live&&live.map===S.map&&S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
 const LV=r=>r<.3?0:r<.8?1:r<1.7?2:3,LVT=['Gut machbar','Riskant','Sehr riskant','Lass es'];
 
-let lastCfg='',zones=null;
-async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join();if(ck!==lastCfg){lastCfg=ck;routes=[];ranks=[];heat={}}save();drawBar();drawLeft();busy=1;$('#busy').hidden=false;$('#busy').textContent='Rechne …';
+let lastCfg='',zones=null,busyT=0,shownOi=null;
+async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join();if(ck!==lastCfg){lastCfg=ck;routes=[];ranks=[];heat={}}save();drawBar();drawLeft();busy=1;clearTimeout(busyT);busyT=setTimeout(()=>{if(busy)$('#busy').hidden=false},350);$('#busy').textContent='Rechne …';
+  /* sofort zeigen, was gewaehlt ist: neues Ziel auf der Karte, alte Route weg, Seitenleiste gedimmt bis die Werte da sind */
+  $('#right').classList.add('calc');if(S.oi!==shownOi)routes=[];draw();
   try{await needMap(S.map);if(my!==seq)return;if(!view||view.map!==S.map)fit();
     const roles=roleSet(),s=st();
     const [rk,h]=await Promise.all([ask('rank',{st:s,roles}),ask('heat',{st:s,l:0})]);if(my!==seq)return;ranks=rk;heat={0:h};
@@ -113,10 +115,10 @@ async function refresh(keep){const my=++seq,ck=[S.map,S.side,S.foe,S.era].join()
     const pl=S.oi==null?{routes:[],alts:[]}:await ask('plan',{st:s,oi:S.oi,roles,force:S.force});if(my!==seq)return;routes=pl.routes;alts=pl.alts;starts=pl.starts||[];S.fam=pl.f||null;
     routes.sort((a,b)=>a.risk-b.risk);{const q=routes[0]&&alts.find(q=>q.f===S.fam),k=routes[0]&&ranks.find(q=>q.oi===S.oi);if(q)q.risk=routes[0].risk;if(k&&!S.force)k.risk=routes[0].risk}if(!keep||S.mode>=routes.length)S.mode=0;step=-1;
     if(routes[0])S.hl=mainLayer(routes[S.mode]);
-    await heatFor(S.hl);if(my!==seq)return;drawLayers();
-    if(S.zone||S.live||S.tab==='zonen'){const q=await ask('zones',{st:s});if(my!==seq)return;zones=q;zones.img=null}else zones=null;
-    $('#busy').hidden=true;busy=0;drawLeft();drawRight();if(!keep)fitRoute();draw()
-  }catch(e){if(my===seq){console.error(e);note('Fehler beim Rechnen: '+String(e.message).split('\n')[0])}}}
+    await heatFor(S.hl);if(my!==seq)return;drawLayers();const wz=S.zone||S.live||S.tab==='zonen';if(!wz)zones=null;
+    shownOi=S.oi;$('#busy').hidden=true;busy=0;$('#right').classList.remove('calc');drawLeft();drawRight();if(!keep)fitRoute();draw();
+    if(wz){const q=await ask('zones',{st:s});if(my!==seq)return;zones=q;zones.img=null;if(S.tab==='zonen')drawRight();draw()}
+  }catch(e){if(my===seq){busy=0;$('#right').classList.remove('calc');console.error(e);note('Fehler beim Rechnen: '+String(e.message).split('\n')[0])}}}
 const mainLayer=r=>{const d=[0,0,0];r.legs.forEach(l=>{if(!l.ph&&l.seen.length)d[l.l]+=l.d});return d.some(x=>x)?d.indexOf(Math.max(...d)):r.rel.l};
 async function heatFor(l){if(!heat[l])heat[l]=await ask('heat',{st:st(),l});heat.img=null}
 function best(){const site=q=>['sam_s','sam_l'].includes(objs()[q.oi].k),ok=ranks.filter(r=>r.risk<1);return ok.find(q=>site(q)&&q.risk<.7)||ok[0]||[...ranks].sort((a,b)=>a.risk-b.risk)[0]}
