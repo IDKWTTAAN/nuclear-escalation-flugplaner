@@ -144,3 +144,13 @@ Bei Live-Verbindung stellt die Seite das Flugzeug ein, das du gerade fliegst, au
 ## Gelände
 
 Im Auftrag lässt sich wählen, ob Routen lieber über Wasser und flaches Land führen (Voreinstellung) oder auch durch Berge. `st.ter` in `js/engine.js` gibt Bergen im Tiefflug zusätzliche Kosten. Auf allen vier Karten sinkt der Bergflug damit auf 0 bis 2 km je Route, bei etwas höherem Risiko durch SAMs.
+
+## Garage in 3D
+
+- `js/hangar.js`: Halle, Kamera, Schilder. Die Schilder stehen fest vor jedem Flugzeug; alle Ständer sind ein einziger Zeichenaufruf.
+- `js/finish.js`: gemeinsamer Lack für alle Modelle (Blechstöße, Nieten, Schlieren, Glanz). Ein Muster von 512 × 512 wird im Browser gezeichnet, es wird nichts zusätzlich geladen.
+- Schärfe beim Bewegen: Zuerst werden die Modelle im Hintergrund vereinfacht, erst danach sinkt die Auflösung, nie unter 74 %. Läuft es wieder flüssig, geht sie zurück auf voll.
+
+## Eigener Punkt aus dem Spiel
+
+Liegt der Punkt höchstens 500 m neben einem bekannten Gegnerziel, wird dieses Ziel angegriffen und die Route endet in Waffenreichweite. Sonst führt sie genau über den Punkt.

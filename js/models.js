@@ -4,7 +4,8 @@
    v Seitenleitwerke {x,y,c Neigung,s:[[Hoehe,vorn,hinten]]}  i Triebwerkskaesten {x,s:[[laengs,Breite,Hoehe,Mitte,Kantigkeit]]}
    e Duesen [x,Hoehe,laengs,Radius]  c Kanzel [von,bis,Breite,Hoehe,Mitte]  r Radarnase bis  g Fahrwerk [laengs,x]  t Raketen an den Fluegelspitzen  p Aussenlasten */
 import * as T from './vendor/three.min.js';
-import {project,paintSkin} from './skin.js?v=38';
+import {project,paintSkin} from './skin.js?v=39';
+import {finish} from './finish.js?v=39';
 
 const A={
 f16:{b:[[0,.002,.002,-.012],[.08,.021,.022,-.006],[.17,.032,.034,0],[.28,.038,.042,.004],[.42,.05,.044,.002,2.6],[.62,.058,.042,0,2.8],[.8,.05,.042,0,2.5],[.93,.04,.04]],i:[{x:0,s:[[.33,.032,.024,-.058,3],[.45,.035,.03,-.045,2.8],[.7,.03,.03,-.02]]}],w:[[.1,.27,.8,.002],[.27,.47,.8,0],[1,.665,.775,0]],h:[[.1,.83,1,-.006],[.58,.945,1.02,-.012]],v:[{x:0,y:.035,s:[[0,.62,.93],[.03,.7,.94],[.2,.86,.97]]}],e:[[0,0,.93,.036]],c:[.15,.38,.027,.042,.03],r:.12,t:1,g:[.55,.07]},
@@ -139,10 +140,10 @@ export function camo(name,seed){const key=name+seed%4;if(texs[key])return texs[k
   g.fillStyle='rgba(12,16,20,.22)';for(let i=1;i<16;i++)for(let x=2;x<512;x+=5)g.fillRect(x,i*32-2.4,.7,.7);for(const x of[60,130,200,312,382,452])for(let y=2;y<512;y+=5)g.fillRect(x-2.4,y,.7,.7);
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return texs[key]=t}
 const mats={};
-const std=(k,o)=>mats[k]||=new T.MeshStandardMaterial(o);
+const std=(k,o)=>mats[k]||=new T.MeshStandardMaterial(o),lack=(k,o)=>mats[k]||=finish(new T.MeshStandardMaterial({color:o.color}),{line:.3,rough:o.roughness-.14,metal:o.metalness});
 function material(slot,pal,seed){const L=PAL[pal],met=pal==='silver';
-  switch(slot){case'skin':return mats['s'+pal+seed%4]||=new T.MeshStandardMaterial({map:camo(pal,seed),roughness:met?.34:.62,metalness:met?.75:.18});
-    case'belly':return std('b'+pal,{color:L[2],roughness:met?.36:.6,metalness:met?.7:.15});
+  switch(slot){case'skin':return mats['s'+pal+seed%4]||=finish(new T.MeshStandardMaterial({map:camo(pal,seed)}),{line:.15,rough:met?.26:.4,metal:met?.75:.1});
+    case'belly':return lack('b'+pal,{color:L[2],roughness:met?.36:.6,metalness:met?.7:.15});
     case'radome':return std('r'+pal,{color:pal==='dark'?'#3a3f43':met?'#3c4247':'#747d82',roughness:.55,metalness:.1});
     case'frame':return std('f'+pal,{color:met?'#8f9598':L[1],roughness:.5,metalness:.25});
     case'tub':return std('tub',{color:'#3b4a4a',roughness:.8,side:T.DoubleSide});
@@ -247,7 +248,7 @@ export function build(u,p,dim,nat,flagTex){const k=typeOf(u);if(!k)return null;c
     if(s.t)for(const sg of[1,-1]){const w=s.w[s.w.length-1];store(B,L,sg*(hs+.08),(w[3]||0)*L,(.5-(w[1]+w[2])/2)*L+.35,2.9,.064,'aam')}
     if(s.p||s.t){const D=(s.p||1)>=2?[[.36,'bomb'],[.55,'bomb'],[.74,'aam']]:[[.42,'aam'],[.64,'aam']];for(const[f,kind]of D){const w=wingAt(s.w,f),y=w[2]*L,z=(.5-(w[0]*.55+w[1]*.45))*L,big=kind==='bomb'?[2.2,.17]:[f<.5?3.6:2.9,f<.5?.09:.064];if(L>30)continue;for(const sg of[1,-1]){const x=sg*f*hs;box(B,'belly',x-.035,x+.035,y-.3,y,z-.55,z+.55);store(B,L,x,y-.3-big[1],z+.1,...big,kind)}}}
     C=cache[key]={B,G,meshes:null}}
-  const skin=()=>mats['u'+u]||=new T.MeshStandardMaterial({map:paintSkin({s,L,hs,C:PAL[pal],hard:pal==='splinter',metal:pal==='silver',nat,seed,num:String(seed%(nat==='ussr'||nat==='china'?90:900)+10),size:Math.min(innerWidth,innerHeight)<700?1024:2048}),roughness:pal==='silver'?.33:.58,metalness:pal==='silver'?.72:.16}),mt=sl=>sl==='skin'?skin():material(sl,pal,seed);
+  const skin=()=>mats['u'+u]||=finish(new T.MeshStandardMaterial({map:paintSkin({s,L,hs,C:PAL[pal],hard:pal==='splinter',metal:pal==='silver',nat,seed,num:String(seed%(nat==='ussr'||nat==='china'?90:900)+10),size:Math.min(innerWidth,innerHeight)<700?1024:2048}),}),{line:.12,rough:pal==='silver'?.26:.38,metal:pal==='silver'?.72:.1}),mt=sl=>sl==='skin'?skin():material(sl,pal,seed);
   const g=new T.Group();if(!C.meshes)C.meshes=Object.fromEntries(Object.keys(C.B.g).map(sl=>[sl,C.B.mesh(sl,material(sl,pal,seed),s.face?.98:.55).geometry])),C.B=null;
   for(const sl in C.meshes){const m=new T.Mesh(C.meshes[sl],mt(sl));m.castShadow=sl!=='glass';m.receiveShadow=true;if(sl==='glass')m.renderOrder=2;g.add(m)}
   /* Flagge am Seitenleitwerk */
