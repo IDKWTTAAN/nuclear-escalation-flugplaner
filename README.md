@@ -166,3 +166,14 @@ Liegt der Punkt höchstens 500 m neben einem bekannten Gegnerziel, wird dieses Z
 - **Strecke zeichnen:** Über der Karte grob ziehen oder Punkte tippen (Enter fertig, Esc abbrechen). `st.path` macht Wege ab 4 km neben der Linie teuer, der Rechner sucht im Streifen den besten Weg. Beginnt die Linie an einem eigenen Feld, wird dort gestartet, endet sie an einem Gegnerziel, wird das der Auftrag. Zum Vergleich kommt immer die automatische Route mit.
 - **Lücken:** Zusätzlich zur normalen Planung läuft eine mit dreifach teurer roter Zone (`st.gap`). Ist sie sicherer oder deutlich kürzer in Rot, erscheint sie als eigene Route. `gaps` meldet Stellen, an denen es links und rechts rot ist, der Weg selbst aber grün oder gelb. Das Raster ist 1,2 km fein, schmalere Lücken werden nicht angezeigt.
 - Beides ändert nur die Wegsuche. Das angezeigte Risiko rechnet immer mit den echten Werten.
+
+## Auftragshelfer (`js/mission.js`)
+
+- **Punkte pro Minute:** Umschalter über der Zielliste. `ppm` = Punkte × Wirkung der Waffe × Chance anzukommen, geteilt durch Anflug und 2,5 min für Spawn und Start. Zählt der Rückweg, kommen Heimflug und 1,5 min Nachladen dazu. Flugfelder bringen erst ab 4 t Bomben die vollen Punkte. Die drei Zeiten und die 4 t sind geschätzt.
+- **Mehrere Ziele:** `chain` hängt bis zu zwei weitere Ziele an, solange dieselbe Waffe reicht und die Punkte pro Minute nicht spürbar sinken. Im Flug springt der Auftrag nach Treffer oder Abwurf zum nächsten Ziel.
+- **Was zuerst:** Nahbereichsabwehr im Umkreis von 1,5 km um das Ziel, mit rechts/links/davor/dahinter aus Sicht des Anflugs. Plätze und Mindestreichweiten stammen aus den Spieldaten.
+- **Weg öffnen:** `openers` lässt jede gefährliche Stellung auf dem Weg einmal weg und plant neu.
+- **Auswertung:** Aus dem Live-Weg: größte Abweichung, Zeit im Schussfeld, Höhe, ein Tipp. Bleibt im Arbeitsspeicher.
+- **Speichern und teilen:** Gespeichert wird nur im Browser (`nefp-saved`). Der Link (`#r=`) enthält Flugzeug, Waffe, Karte und Wegpunkte, sonst nichts. Fremde Links prüft `svOk`.
+
+Die Zusatzrechnungen laufen im zweiten Worker aus `js/team.js`.

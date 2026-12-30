@@ -256,20 +256,53 @@ class Engine{
     return ease*e;
   }
   cands(st,o,roles){const role=Engine.roleFor(o.k),b=this.band(st,o);return(roles[role]||[]).filter(c=>c.b==null||c.b===b)}
+  /* Risiko nur bis zum Abwurf */
+  static inR(r){let s=r.pop;for(const l of r.legs)if(!l.ph)s+=l.rs+l.rf;return s}
+  /* geschaetzte Punkte je Minute: Punkte x Trefferwirkung x Chance anzukommen, geteilt durch Anflug und 2,5 min fuer Spawn und Start.
+     Zaehlt der Rueckweg, kommen Heimflug und 1,5 min Nachladen dazu */
+  static ppm(st,pts,fit,risk,km){const t=km/((st.P.v0||900)*.85/60);return +(pts*fit*Math.exp(-risk*.9)/(2.5+t+(st.eg===0?0:t+1.5))).toFixed(1)}
+  /* wie viel Munition ein Ziel mindestens bekommt */
+  static use(c,need,o){const n=c.n||1;if(o&&(o.k==='airfield'||o.k==='main'))return n;if(o&&(o.k==='cover'||o.k==='spaa'))return c.k==='gun'?0:Math.min(n,{drag:2,bomb:2,rocket:Math.ceil(n/5)}[c.k]??1);const b={arm:2,asm:2,gps:2,glide:2,drag:4,bomb:3,rocket:Math.ceil(n/3)}[c.k]??1;return c.k==='gun'?0:Math.min(n,Math.max(b,Math.min(need,b*3)))}
+  /* Flugfelder halten viel aus: volle Wirkung erst ab geschaetzt 4 t Bomben. left: was in einer Kette noch uebrig ist */
+  worth(st,o,c,left){const f=this.fit(st,o,Engine.roleFor(o.k),c);return(o.k==='airfield'||o.k==='main')&&c.k!=='nuke'?f*Math.min(1,(left??c.n??1)*(c.w.m||0)/4000):f}
+  static KT=['sam_s','sam_l','ewr','fuel','ammo','base','airfield','main','strong','cover','spaa','mlrs','tbm','coast'];
+  foe(st,o,i){return o.t!==st.team&&!(o.me&&!o.live)&&(Engine.KT.includes(o.k)||o.live&&['convoy','column','ship'].includes(o.k))&&!(st.dead&&st.dead.includes(i))}
+  /* Mehrere Ziele in einem Flug: vom Abwurfpunkt weiter zum naechsten lohnenden Ziel, solange dieselbe Waffe reicht.
+     Was schon getroffen ist, gilt fuer den Rest als zerstoert */
+  chain(st,oi,roles,f,max=3){
+    const O=this.obs(st),id=c=>JSON.stringify([c.f,c.k,c.n,c.w]),c0=this.cands(st,O[oi],roles).find(c=>c.f===f);if(!c0||c0.k==='nuke')return null;const r0=this.best2(st,oi,c0);if(!r0)return null;
+    const v=(st.P.v0||900)*.85/60,out=[],add=(i,r,c,u)=>{const o=O[i];out.push({oi:i,use:u,risk:+Engine.inR(r).toFixed(3),km:+(r.dIn/1000).toFixed(1),pts:this.points(st,o),fit:+this.worth(st,o,c,u).toFixed(2),inn:r.inn.map(p=>[Math.round(p.x),Math.round(p.z),p.l]),rel:r.rel})};
+    let left=c0.k==='gun'?1:c0.n||1;const u0=Engine.use(c0,this.shoot(st,O[oi],c0).need,O[oi]);add(oi,r0,c0,u0);left-=u0;const lim=st.eg===0?1.4:.9;
+    while(out.length<max&&left>0){const z=out[out.length-1].rel,s={...st,path:null,tr:null,not:null,gap:null,mv:null,spawn:null,from:[z.x,z.z],dead:[...(st.dead||[]),...out.map(q=>q.oi)]},F=this.field(s),G=this.net_(s,F,2.4),C=[];
+      O.forEach((o,j)=>{if(!this.foe(s,o,j))return;const d=Math.hypot(o.x-z.x,o.z-z.z)/1000;if(d>70)return;const c=this.cands(s,o,roles).find(c=>id(c)===id(c0));if(!c)return;const af=o.k==='airfield'||o.k==='main',u=af?left:Engine.use(c,this.shoot(s,o,c).need,o);if(u>left||af&&left*(c.w.m||0)<900)return;
+        let b=1e9,bu=0;for(const [q] of this.relCells(F,s,o,this.relOf(s,o,c))){const w=G.dist[q]+this.pop(F,q,c.k);if(w<b){b=w;bu=q}}if(b>=1e8)return;const rk=G.pure[bu]+this.pop(F,bu,c.k);C.push({j,c,u,g:this.points(s,o)*this.worth(s,o,c,u)*Math.exp(-rk*.9)/(1+d/v)})});
+      let top=null;for(const q of C.sort((a,b)=>b.g-a.g).slice(0,5)){const r=this.best2(s,q.j,q.c);if(!r)continue;const k=Engine.inR(r);if(k>lim||r.dIn>8e4)continue;const g=this.points(s,O[q.j])*this.worth(s,O[q.j],q.c,q.u)*Math.exp(-k*.9)/(.8+r.dIn/1000/v);if(!top||g>top.g)top={...q,r,g}}
+      if(!top)break;add(top.j,top.r,top.c,top.u);left-=top.u}
+    if(out.length<2)return null;
+    /* Erwartung: jedes weitere Ziel zaehlt nur, wenn man bis dahin noch fliegt */
+    const sum=L=>{let a=0,e=0,t=2.5;for(const q of L){a+=q.risk;t+=q.km/v+(q===L[0]?0:.3);e+=q.pts*q.fit*Math.exp(-a*.9)}return e/(t+(st.eg===0?0:L[0].km/v+1.5))};
+    const one=sum(out.slice(0,1));while(out.length>1&&sum(out)<one*.95)out.pop();return out.length<2?null:{f,left,s:out,ppm:+sum(out).toFixed(1),one:+one.toFixed(1)}}
+  /* Welche Stellung zuerst? Jede, die auf dem Weg gefaehrlich ist, einmal weglassen und neu planen */
+  openers(st,oi,roles,f){
+    const O=this.obs(st),L=this.cands(st,O[oi],roles),c=L.find(c=>c.f===f)||L[0];if(!c)return[];const s0={...st,path:null,tr:null,not:null},r=this.best2(s0,oi,c);if(!r||r.risk<.25)return[];const w={},T=this.field(s0).T,rp=r.rel;
+    for(const l of r.legs)if(!l.ph||st.eg!==0)for(const q of l.seen)w[q.oi]=(w[q.oi]||0)+l.rs/l.seen.length;
+    for(const t of T){const d=Math.min(...t.pts.map(p=>Math.hypot(p[0]-rp.x,p[1]-rp.z)));if(d<t.r)w[t.oi]=(w[t.oi]||0)+r.pop*(1-d/t.r)*.5}
+    const res=[];for(const i of Object.keys(w).map(Number).filter(i=>i!==oi&&O[i]&&O[i].k!=='airfield'&&O[i].k!=='main'&&!(O[i].me&&!O[i].live)).sort((a,b)=>w[b]-w[a]).slice(0,6)){const q=this.best2({...s0,dead:[...(st.dead||[]),i]},oi,c);if(!q)continue;const g=r.risk-q.risk;if(g>Math.max(.12,r.risk*.12))res.push({oi:i,gain:+g.toFixed(3),from:r.risk,to:q.risk,red:[r.red,q.red]})}
+    return res.sort((a,b)=>b.gain-a.gain).slice(0,3)}
   rank(st,roles){
     const F=this.field(st),W=2.4,av=Engine.av(st),mk=JSON.stringify([this.fk,st.spawn,st.from,st.mv,roles,st.eg]);if(this.mk===mk)return this.mv;
-    const G=this.net_(st,F,W),res=[];
+    const G=this.net_(st,F,W),res=[],SP=this.spawns(st,F);
     this.obs(st).forEach((o,oi)=>{
       if(o.t===st.team||o.me&&!o.live||![...(o.live?['convoy','column','ship']:[]),'sam_s','sam_l','ewr','fuel','ammo','base','airfield','main','strong','cover','spaa','mlrs','tbm','coast'].includes(o.k)||st.dead&&st.dead.includes(oi))return;
       const role=Engine.roleFor(o.k),pts=this.points(st,o),far=this.isArh(st,o);let top=null;
       for(const c of this.cands(st,o,roles)){let b=1e9,bu=0;
         for(const [u] of this.relCells(F,st,o,Engine.release(c.k,{...c.w,far}))){const v=G.dist[u]+this.pop(F,u,c.k);if(v<b){b=v;bu=u}}
-        if(b>=1e8)continue;const rk=G.pure[bu]*(st.eg===0?1:1.8)+this.pop(F,bu,c.k),q=pts**.6*this.fit(st,o,role,c)*Math.exp(-rk*av);if(!top||q>top.score)top={oi,risk:rk,pts,role,c,f:c.f,score:q}}
-      if(top)res.push(top);
+        if(b>=1e8)continue;const rk=G.pure[bu]*(st.eg===0?1:1.8)+this.pop(F,bu,c.k),q=pts**.6*this.fit(st,o,role,c)*Math.exp(-rk*av);if(!top||q>top.score)top={oi,risk:rk,pts,role,c,f:c.f,score:q,ir:G.pure[bu]+this.pop(F,bu,c.k)}}
+      if(top){top.km=Math.min(...SP.map(([q])=>Math.hypot(q.x-o.x,q.z-o.z)))*1.25/1000;top.ppm=Engine.ppm(st,pts,this.worth(st,o,top.c),top.ir,top.km);res.push(top)}
     });
     res.sort((a,b)=>b.score-a.score);
     // die besten Ziele genau nachrechnen, damit Liste und Route dasselbe sagen
-    for(const q of res.slice(0,8)){const o=this.obs(st)[q.oi],r=this.best2(st,q.oi,q.c);if(r){q.risk=r.risk;q.score=q.pts**.6*this.fit(st,o,q.role,q.c)*Math.exp(-q.risk*av)}}
+    for(const q of new Set([...res.slice(0,8),...[...res].sort((a,b)=>b.ppm-a.ppm).slice(0,8)])){const o=this.obs(st)[q.oi],r=this.best2(st,q.oi,q.c);if(r){q.risk=r.risk;q.km=Math.round(r.dIn/1000);q.ppm=Engine.ppm(st,q.pts,this.worth(st,o,q.c),Engine.inR(r),r.dIn/1000);q.score=q.pts**.6*this.fit(st,o,q.role,q.c)*Math.exp(-q.risk*av)}}
     for(const q of res)delete q.c;
     res.sort((a,b)=>b.score-a.score);this.mk=mk;return this.mv=res;
   }
@@ -443,6 +476,8 @@ else{const E=new Engine();onmessage=e=>{const q=e.data;let r;try{
   if(q.op==='flights'){E.FL={id:q.id,g:q.g};if(!q.id_)return;r=1}
   if(q.op==='rank')r=E.rank(q.st,q.roles);
   if(q.op==='plan')r=E.plan(q.st,q.oi,q.roles,q.force);
+  if(q.op==='chain')r=E.chain(q.st,q.oi,q.roles,q.f);
+  if(q.op==='openers')r=E.openers(q.st,q.oi,q.roles,q.f);
   if(q.op==='again')r=E.again(q.st,q.roles,q.g,q.ref);
   if(q.op==='nukes')r=E.nukes(q.st,q.roles);
   if(q.op==='team')r=E.team(q.st,q.oi,q.list);
