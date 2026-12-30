@@ -18,11 +18,11 @@ function agTrack(){const p=live.pos;if(!p||!live.map||live.map!==S.map||live.ask
   if(!T){const s=O.map((o,i)=>[Math.hypot(o.x-p[0],o.z-p[1]),i,o]).filter(([d,,o])=>d<7000&&o.t===t&&(AF(o)||o.c==='aircraftcarrier')).sort((a,b)=>a[0]-b[0])[0];T=AG.t={k,p:[],start:s?s[1]:null,goal:null,hit:null}}
   const L=T.p,z=L[L.length-1];if(!z||Math.hypot(p[0]-z[0],p[1]-z[1])>900)L.push([Math.round(p[0]),Math.round(p[1]),live.agl==null||live.agl<350?0:(live.H||0)<6500?1:2]);if(L.length>700)L.splice(0,100);
   /* geplantes Ziel und sein Risiko, solange man ihm naeher kommt */
-  const r=routes[S.mode],o=S.oi!=null?O[S.oi]:null;if(o&&r&&!busy&&r.oi===S.oi){const d=Math.hypot(o.x-p[0],o.z-p[1]);if(!T.goal||d<T.goal.d||T.goal.x!==o.x){if(!T.goal||d<T.goal.d||T.goal.d>40e3)T.goal={x:o.x,z:o.z,d,risk:T.goal&&T.goal.x===o.x?T.goal.risk:r.risk}}}}
+  const r=routes[S.mode],o=S.oi!=null?O[S.oi]:null;if(o&&r&&!busy&&r.oi===S.oi){const d=Math.hypot(o.x-p[0],o.z-p[1]);if(!T.goal||d<T.goal.d||T.goal.x!==o.x){if(!T.goal||d<T.goal.d||T.goal.d>40e3)T.goal={x:o.x,z:o.z,d,risk:T.goal&&T.goal.x===o.x?T.goal.risk:r.risk}}}dbTick(T);chTick()}
 /* eigener Treffer, aufgerufen aus live.js */
-function agHit(i){const o=objs()[i];if(AG.t&&o)AG.t.hit={x:o.x,z:o.z}}
+function agHit(i){const o=objs()[i];if(AG.t)AG.t.hits=(AG.t.hits||0)+1;if(AG.t&&o)AG.t.hit={x:o.x,z:o.z}}
 /* Ende des Einsatzes: der Weg zaehlt nur bis zum Ziel */
-function agEnd(){const T=AG.t;AG.t=null;if(!T||T.k!==learnKey()||agLen(T.p)<12e3)return;const L=T.p,g=T.hit||(T.goal&&T.goal.d<70e3?T.goal:null),far=(x,z)=>{let b=0,m=-1;L.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-z);if(d>m){m=d;b=i}});return b},near=(x,z)=>{let b=0,m=1e12;L.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-z);if(d<m){m=d;b=i}});return b};
+function agEnd(die){const T=AG.t;AG.t=null;S.ch=null;if(!T||T.k!==learnKey())return;dbMake(T,die?1:0);if(agLen(T.p)<12e3)return;const L=T.p,g=T.hit||(T.goal&&T.goal.d<70e3?T.goal:null),far=(x,z)=>{let b=0,m=-1;L.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-z);if(d>m){m=d;b=i}});return b},near=(x,z)=>{let b=0,m=1e12;L.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-z);if(d<m){m=d;b=i}});return b};
   const end=g?near(g.x,g.z):far(L[0][0],L[0][1]),P0=L.slice(0,end+1);if(agLen(P0)<8000)return;const st_=Math.max(1,Math.ceil(P0.length/60)),tr=P0.filter((_,i)=>i%st_===0||i===P0.length-1),z=L[L.length-1];
   AG.run={k:T.k,tr,start:T.start,g:g?[g.x,g.z]:null,ref:T.goal?.risk??null,end:[z[0],z[1]],at:Date.now()};AG.L=[];AG.sig='';AG.off=0;if(S.ag)S.ag=null;clearTimeout(live.rf);live.rf=setTimeout(()=>refresh(1),300)}
 const agNo=()=>P[S.p]?.nk||AG.run?.start==null?[]:[AG.run.start];
