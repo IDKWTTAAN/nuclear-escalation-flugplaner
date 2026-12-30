@@ -23,7 +23,7 @@ const turnT=(d,h)=>_t(` ${d>0?'Rechts':'Links'} auf Kurs ${HD(Math.round(h/10)*1
 function alive(me){const L=live.life||={on:0,x:0,z:0,t:0,gone:0},now=Date.now(),tas=live.tas||0;if(!me){if(L.on&&++L.gone>2)died();return null}L.gone=0;
   const dt=Math.max(.4,(now-L.t)/1e3),d=Math.hypot(me.x-L.x,me.z-L.z);if(L.on&&L.t&&d>Math.max(1200,Math.max(tas,300)/3.6*dt*2.5+400))died();
   L.x=me.x;L.z=me.z;L.t=now;if(tas>60)live.tas0=tas;if(!L.on&&tas>30){L.on=1;L.since=now;live.near={};live.nearOn=0}return L.on?me:null}
-function died(){const L={...live.life,low:live.agl!=null&&live.agl<220};live.life.on=0;live.hist=live.hist.map(q=>({...q,me:null}));Object.assign(live,{here:null,path:null,look:null,agl:null,mv:null,hd:null,nose:null,near:{},nearOn:0,msg:null,from:null,g:null,fu:[],gmax:0});Object.assign(gd,{lv:null,L:[],ev:null,evn:0,adv:null});hud();fell(L)}
+function died(){const L={...live.life,low:live.agl!=null&&live.agl<220};live.life.on=0;agEnd();live.hist=live.hist.map(q=>({...q,me:null}));Object.assign(live,{here:null,path:null,look:null,agl:null,mv:null,hd:null,nose:null,near:{},nearOn:0,msg:null,from:null,g:null,fu:[],gmax:0});Object.assign(gd,{lv:null,L:[],ev:null,evn:0,adv:null});hud();fell(L)}
 function liveIn(o,i){
   if(!i||i.valid===false||!Array.isArray(o)||!Array.isArray(i.map_min)||!Array.isArray(i.map_max)||![...i.map_min,...i.map_max].every(num)){live.o=[];live.pos=null;if(!live.wait)live.wt=Date.now();live.wait=1;live.why=!i||i.valid===false?'info':!Array.isArray(o)?'obj':'map';return}
   live.wait=0;const [x0,z0]=i.map_min,[x1,z1]=i.map_max,wx=x=>x0+x*(x1-x0),wz=y=>z1-y*(z1-z0);if(!(x1>x0&&z1>z0))return;live.half=(x1-x0)/2;
@@ -32,7 +32,7 @@ function liveIn(o,i){
   const me=alive(live.o.find(q=>q.me));live.pos=me?[me.x,me.z]:null;if(!me)live.o=live.o.filter(q=>!q.me);if(me&&(me.dx||me.dy))live.nose=live.hd=Math.atan2(me.dx,-me.dy);{const M=motion();if(M&&M.v>=60)live.hd=M.hd}
   const now=Date.now(),R=6;live.hist.push({t:live.t0||now,me:live.pos,fr:live.o.filter(q=>q.type==='aircraft'&&!q.foe).map(q=>[q.x,q.z]),rd:live.o.filter(q=>q.foe&&(q.icon==='Radar'||q.icon==='SAM')).map(q=>[q.x,q.z,q.icon])});while(live.hist.length&&now-live.hist[0].t>HOLD)live.hist.shift();
   if(live.follow&&live.pos&&view&&live.map===S.map){view.x=live.pos[0];view.z=live.pos[1]}
-  live.pq=pickPoi(live.o.filter(q=>q.type==='point_of_interest'));live.o=live.o.filter(q=>q.type!=='point_of_interest');if(detect())return;fields();seenIn();liveSpots();pingIn();flightsIn();draw()}
+  live.pq=pickPoi(live.o.filter(q=>q.type==='point_of_interest'));live.o=live.o.filter(q=>q.type!=='point_of_interest');if(detect())return;fields();seenIn();liveSpots();pingIn();flightsIn();agTrack();draw()}
 /* Der eigene Punkt von der Spielkarte (Mitteltaste). Es gibt immer nur einen, tot verschwindet er kurz.
    Liegt er hoechstens 500 m neben einem Gegnerziel, wird das zum Auftrag. Sonst fuehrt die Route genau zu ihm */
 /* nennt das Spiel kurz den alten und den neuen Punkt zugleich, gilt der neue */
@@ -117,11 +117,12 @@ function liveSpots(){if(!loaded[S.map]||busy||!live.map||!S.p||Date.now()-live.t
   const old=S.spots.filter(o=>o.live),nw=cl.sort((a,b)=>(b.k==='spaa')-(a.k==='spaa')||b.n-a.n).slice(0,30),mv=Math.hypot((live.pos?.[0]??0)-(live.from?.[0]??0),(live.pos?.[1]??0)-(live.from?.[1]??0));
   const same=old.length===nw.length&&nw.every(c=>old.some(o=>o.k===c.k&&(c.k!=='spaa'||o.n===c.n)&&Math.hypot(o.x-c.x,o.z-c.z)<900));
   if(same&&!(S.here&&mv>6000)&&live.first)return;live.first=1;
-  const cur=S.oi!=null?objs()[S.oi]:null,man=S.spots.filter(o=>!o.live),none=D.comps.findIndex(c=>!c.length);live.from=live.pos;
+  const ag=agOn(),cur=S.oi!=null?objs()[S.oi]:null,man=S.spots.filter(o=>!o.live),none=D.comps.findIndex(c=>!c.length);live.from=live.pos;
   const like=k=>k==='spaa'?B.find(o=>o.k==='cover'&&o.t!==t):k==='ship'?[...B,...Object.values(D.maps).flatMap(m=>m.v.a)].find(o=>o.k==='ship'&&o.t!==t&&o.c==='frigate'):null;
   S.spots=[...man,...nw.map(c=>({k:c.k,t:3-t,i:1,me:1,live:1,n:c.n,x:Math.round(c.x),z:Math.round(c.z),e:like(c.k)?.e||D.eras.map(()=>none)}))];
   if(cur&&cur.live){const j=S.spots.map((o,i)=>[o,i]).filter(([o])=>o.live&&o.k===cur.k).sort((a,b)=>Math.hypot(a[0].x-cur.x,a[0].z-cur.z)-Math.hypot(b[0].x-cur.x,b[0].z-cur.z))[0];S.oi=j&&Math.hypot(j[0].x-cur.x,j[0].z-cur.z)<6000?baseN()+j[1]:null}
   else if(cur&&cur.me)S.oi=baseN()+S.spots.indexOf(cur);
+  if(ag&&S.oi!=null)S.ag.oi=S.oi;
   if(typeof openTip==='number'&&openTip>=baseN())closeTip();refresh(1)}
 
 /* ---------- Abschuesse aus dem Kampfprotokoll ----------
@@ -139,7 +140,7 @@ function guess(k,mine,now){const O=objs(),t=cfg().team,h=live.hist,rec=h.filter(
     const was=rec.some(q=>q.rd.some(r=>dd(r)<1500&&(r[2]==='Radar'||o.k!=='ewr'))),is=cur&&cur.rd.some(r=>dd(r)<1500&&r[2]==='Radar');
     if(was&&!is)d*=.25;c.push({oi:i,d})});return c.sort((a,b)=>a.d-b.d)}
 function onKill(k,now,hist){if(!hist)seenKill(k,now,!!live.me&&k.by.includes(live.me));const mine=!!live.me&&k.by.includes(live.me),big=k.units.some(u=>/^#|sam_|samp_t|chusam|buk_m3|aew/.test(u)||objs().some(o=>o.k==='ship'&&unitsAt(o).some(([q])=>q===u)));
-  const c=guess(k,mine,now);if(!c.length)return;
+  const c=guess(k,mine,now);if(!c.length)return;if(mine&&!hist&&c[0].d<6e4)agHit(c[0].oi);
   if(!big){if(mine&&c[0].d<9000)hit(c[0].oi,k,now,1);return}
   // Ohne Flugspur (vor dem Verbinden) zaehlt nur, was eindeutig ist
   const one=c.length===1,near=!hist&&c[0].d<(mine?9e4:15e3)&&(c.length<2||c[1].d>c[0].d*(mine?1.35:2)+(mine?3000:9000));
@@ -289,12 +290,12 @@ function callBox(){const seg=(k,L)=>el('div',{class:'seg'},L.map(([v,n])=>el('bu
 let held=0;addEventListener('pointerdown',()=>{held=Date.now()},true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{setTimeout(()=>held=0)},true);addEventListener('click',()=>{held=0},true);
 function liveBox(){const b=$('#live');if(!b||held&&Date.now()-held<5e3)return;const O=objs(),K=ok(),fo=live.o.filter(q=>q.foe&&q.type==='aircraft'),me=live.pos,now=Date.now();
   const tg=ranks.filter(q=>O[q.oi]?.live).slice(0,5),D_=Object.entries(live.dead).filter(([i])=>O[i]).sort((a,b)=>b[1].at-a[1].at);
-  const sig=JSON.stringify([live.esc?.lv,Math.round((escNow()?.p||0)/50),K,live.map,live.err,live.perm,live.wait,live.unk,live.wait&&[live.why,Date.now()-live.wt>25e3],fo.length,tg.map(q=>[q.oi,q.risk]),S.oi,S.here,!!me,busy,live.mode,live.nav,live.tv,!!live.ask,live.follow,live.me,SC.pts,live.cand,live.g&&[live.g.f,live.g.ny,live.g.tas,live.agl],D_.map(([i,q])=>[i,q.back&&Math.ceil((q.back-now)/6e4)]),live.open.map(q=>[q.name,q.n,q.cand])]);
+  const sig=JSON.stringify([AG.L.map(q=>q.oi),AG.off,agOn(),live.esc?.lv,Math.round((escNow()?.p||0)/50),K,live.map,live.err,live.perm,live.wait,live.unk,live.wait&&[live.why,Date.now()-live.wt>25e3],fo.length,tg.map(q=>[q.oi,q.risk]),S.oi,S.here,!!me,busy,live.mode,live.nav,live.tv,!!live.ask,live.follow,live.me,SC.pts,live.cand,live.g&&[live.g.f,live.g.ny,live.g.tas,live.agl],D_.map(([i,q])=>[i,q.back&&Math.ceil((q.back-now)/6e4)]),live.open.map(q=>[q.name,q.n,q.cand])]);
   if(b.children.length&&(sig===liveSig||b.contains(document.activeElement)&&/^text/.test(document.activeElement.type)))return;liveSig=sig;
   const kids=[el('h3',{},_t('Live aus dem Spiel',"Live from the game"))];
   if(!K)kids.push(...help());else{
     kids.push(el('p',{},live.wait?_t('Verbunden. Warte, bis du im Flugzeug sitzt.',"Connected. Waiting until you are in an aircraft."):live.map?_t(`Verbunden, ${D.maps[live.map].n}.`,`Connected, ${D.maps[live.map].n}.`):_t('Verbunden, aber das ist keine der vier Nuclear-Escalation-Karten.',"Connected, but this is not one of the four Nuclear Escalation maps.")),
-      live.unk&&!live.wait?el('p',{class:'am'},_t(`Für dein Flugzeug (${live.unk}) gibt es noch keine Beladungsdaten. Route und Warnungen gelten für ${P[S.p]?.n||'das gewählte Flugzeug'}.`,`There is no loadout data for your aircraft (${live.unk}) yet. Route and warnings apply to ${P[S.p]?.n||'the selected aircraft'}.`)):null,live.wait&&Date.now()-live.wt>25e3?waitHelp():null,ovBox(),fellBox(),live.map?flAsk():null,
+      live.unk&&!live.wait?el('p',{class:'am'},_t(`Für dein Flugzeug (${live.unk}) gibt es noch keine Beladungsdaten. Route und Warnungen gelten für ${P[S.p]?.n||'das gewählte Flugzeug'}.`,`There is no loadout data for your aircraft (${live.unk}) yet. Route and warnings apply to ${P[S.p]?.n||'the selected aircraft'}.`)):null,live.wait&&Date.now()-live.wt>25e3?waitHelp():null,ovBox(),agBox(),fellBox(),live.map?flAsk():null,
       el('div',{class:'warnm'},el('b',{},_t('Warnungen','Warnings')),el('div',{class:'seg'},MODES.map(([k,n])=>el('button',{type:'button','aria-pressed':String(live.mode===k),on:{click:()=>setMode(k)}},n))),el('p',{class:'mu'},MODES.find(q=>q[0]===live.mode)[2],/voice|codes/.test(live.mode)?el('span',{},' ',_t('Stimme: ','Voice: '),el('a',{href:'https://elevenlabs.io',target:'_blank',rel:'noopener'},'elevenlabs.io')):null,live.mode==='codes'?el('details',{open:!!live.gl,on:{toggle:e=>{live.gl=e.target.open}}},el('summary',{},_t('Was heißt was?','What do they mean?')),el('ul',{class:'tl kl gl'},GLOS.map(([a,b])=>el('li',{},el('b',{},a),el('span',{},b))))):null),live.mode==='off'?null:hearBox(live.mode==='tones'?'tones':'voice',live.mode==='tones'?_t('Töne anhören, was heißt welcher?','Listen to the tones and what they mean'):_t('Ansagen anhören','Listen to the calls'))),
       callBox(),
       el('div',{class:'cks'},
