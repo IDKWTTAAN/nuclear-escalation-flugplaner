@@ -1,0 +1,14 @@
+'use strict';
+/* Flugzeug aus dem Spiel erkennen. Nuke-Flugzeuge heissen dort <Muster>[_<Nation>]_killstreak und haben nur eine Atombombe dabei, egal was in der Garage steht.
+   Angaben aus dem War Thunder Datamine 2.63: [Name, Bombe, kt, Masse, Muster in planes.json, Tempo falls dort keins steht (geschaetzt)] */
+const NK={'b-29':['B-29A-BN','Mk.6','',996,null,480],'b-29_uk':['Washington B.Mk.I','Mk.6','',996,null,480],b_57b:['B-57B','Mark 7','',760,'b-57b',850],canberra_bimk6:['Canberra B Mk 6','Mark 7','',760,'canberra_bimk6',850],
+  tu_4:['Tu-4','RDS-4','',2983,'tu_4',450],il_28:['IL-28','RDS-4','',2983,'il_28',800],f_105d:['F-105D','B61','5/30 kt',350,null,1250],f_111f:['F-111F','B61','5/30 kt',350],f_16a_block_15_adf:['F-16A ADF','B61','5/30 kt',350],f_16a_block_20_mlu:['F-16A MLU','B61','5/30 kt',350],
+  f_16c_block_50:['F-16CM','B61','5/30 kt',350],f_16d_block_40_barak_2:['F-16D Barak II','B61','5/30 kt',350],f_2a:['F-2A','B61','5/30 kt',350],tornado_ids_de_assta1:['Tornado IDS ASSTA1','B61','5/30 kt',350],tornado_ids_it_mod95:['Tornado IDS (1995)','B61','5/30 kt',350],
+  j_10a:['J-10A','KB-1','5/30 kt',350],jh_7a:['JH-7A','KB-1','5/30 kt',350],jaguar_a:['Jaguar A','AN-52','5/30 kt',680],mig_29smt_9_19:['MiG-29SMT (9-19)','RN-28/40','5/30 kt',370],su_17m4:['Su-17M4','RN-28/40','5/30 kt',370],su_24m:['Su-24M','RN-28/40','5/30 kt',370],'su-7bkl':['Su-7BKL','RN-24','5/30 kt',400]};
+const NKN=/_(usa|uk|britain|france|germany|italy|sweden|japan|iaf|israel|china|ussr)$/;
+/* legt das Nuke-Flugzeug beim ersten Mal an. Nicht aufzaehlbar, damit es weder im Baum noch in Suche und Garage auftaucht */
+function nukePlane(t){const k=t.replace(/_killstreak$/,''),b=NK[k]?k:k.replace(NKN,''),q=NK[b];if(!q)return null;const id=b+'_killstreak';if(P[id])return id;const [n,w,kt,m,src,v]=q,B=P[src||b]||{},wid='nuke_'+w,L={w:[[wid,1]],s:[],mods:[],m};W[wid]||={n:`${w}${kt?` (${kt.replace('/',_t(' oder ',' or '))})`:''}`,k:'nuke',g:'',m,e:0,r:0};
+  const cur=S.p&&P[S.p]&&!P[S.p].nk?P[S.p].br:S.era!=null&&D.eras[S.era]?Math.max(23,D.eras[S.era][0]):B.br;
+  Object.defineProperty(P,id,{enumerable:false,configurable:true,value:{...B,n:'☢ '+n,f:'☢ '+n,br:cur||39,c:B.c||'Bomber',v0:B.v0||v,lo_:{bom_sead:L,bom_cas:'bom_sead',bom_depot:'bom_sead',bom_field:'bom_sead',bom_sea:'bom_sead'},nk:1,hb:src||b,hi:B.hi||0}});return id}
+/* Kennung aus dem Spiel -> Eintrag in P, sonst null. Faengt auch andere Schreibweisen und Nationsendungen ab */
+function planeId(t){if(!t)return null;t=String(t).toLowerCase();if(/_killstreak$/.test(t))return nukePlane(t);if(P[t])return t;planeId.ix||=Object.fromEntries(Object.keys(P).map(k=>[k.toLowerCase().replace(/[-_]/g,''),k]));const f=s=>planeId.ix[s.replace(/[-_]/g,'')]||null;return f(t)||f(t.replace(/_(missile_test|event|shop|killstreak)$/,''))||f(t.replace(NKN,''))}

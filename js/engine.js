@@ -187,6 +187,8 @@ class Engine{
       case'agm':return[[0,2,Math.max(3.5,Math.min(9,r*.4)),1],[1,3,Math.max(5,Math.min(18,r*.6)),1]];
       case'rocket':return[[0,1,3,1]];
       case'asm':return[[0,6,Math.max(8,Math.min(35,r*.5)),0],[1,8,Math.max(10,Math.min(60,r*.6)),0]];
+      /* Atombombe: nie aus dem Tiefflug, sonst erwischt einen die eigene Explosion */
+      case'nuke':return[[1,0,6,0],[2,0,8,0]];
       case'bomb':return[[0,0,2.5,0],[1,0,4.5,0]];
       default:return[[0,0,1.5,0]]; // Hochwiderstandsbomben, Streubomben
     }}
@@ -213,13 +215,13 @@ class Engine{
     return{g,by:by.sort((a,b)=>b.v-a.v)};
   }
   /* Anteil der Munition, der durchkommt (geschaetzt aus Spieldaten und Berichten von Spielern) */
-  static pass(g,k,small){return Math.exp(-3.8*(1-Math.exp(-g/3.8))*.55*({glide:1,cruise:.9,tv:.85,gps:.8,lgb:.75,arm:.7,asm:.7,agm:.6,bomb:.35,rocket:.25,drag:.12,cluster:.12,gun:0}[k]??.5)*(small?.35:1))}
+  static pass(g,k,small){return Math.exp(-3.8*(1-Math.exp(-g/3.8))*.55*({glide:1,cruise:.9,tv:.85,gps:.8,lgb:.75,arm:.7,asm:.7,agm:.6,bomb:.35,nuke:.35,rocket:.25,drag:.12,cluster:.12,gun:0}[k]??.5)*(small?.35:1))}
   shoot(st,o,c){const G=this.guard(st,o),n=c.n||1,p=Engine.pass(G.g,c.k,c.w?.s);return{p:+p.toFixed(3),n,hit:1-(1-p)**n,need:p>.97?1:Math.max(1,Math.ceil(Math.log(.2)/Math.log(1-p))),by:G.by.slice(0,4),g:+G.g.toFixed(2)}}
   /* Eignung der Waffe: wie einfach, wie wirksam gegen dieses Ziel */
   fit(st,o,role,c){
-    const k=c.k,n=c.n||1,heavy=(c.w.m||0)>=60,ease={arm:1,glide:.95,gps:.92,cruise:.95,agm:.55,lgb:.35,tv:.4,rocket:.92,drag:.85,cluster:.85,bomb:.62,asm:1}[k]||.5;
+    const k=c.k,n=c.n||1,heavy=(c.w.m||0)>=60,ease={arm:1,glide:.95,gps:.92,cruise:.95,agm:.55,lgb:.35,tv:.4,rocket:.92,nuke:.85,drag:.85,cluster:.85,bomb:.62,asm:1}[k]||.5;
     const T={sead:{arm:1,glide:.95,gps:.9,cruise:.9,agm:.8,lgb:.8,tv:.8,rocket:.85,drag:.9,cluster:.95,bomb:.85},cas:{glide:.8,gps:.7,cruise:.6,agm:.9,lgb:.8,tv:.8,rocket:.95,drag:.75,cluster:1,bomb:.65},depot:{glide:1,gps:1,cruise:1,agm:.5,lgb:1,tv:1,rocket:.5,drag:1,cluster:.35,bomb:1},field:{glide:.95,gps:1,cruise:.8,agm:.15,lgb:.9,tv:.9,rocket:.12,drag:1,cluster:.2,bomb:1},sea:{asm:1,agm:.6,lgb:.7,tv:.7,rocket:.3,drag:.6,bomb:.7}}[role];
-    let e=T[k]||.3;const sp=o.sp?o.sp[st.era]:0;
+    let e=k==='nuke'?1:T[k]||.3;const sp=o.sp?o.sp[st.era]:0;
     if(role==='sead'&&sp&&(k==='bomb'||k==='drag'||k==='cluster'))e*=sp<=120?1.1:sp<=140?.85:.55;
     if(k==='rocket')e*=Math.min(1,.35+n*(heavy?.12:.02));
     if(k==='bomb'||k==='drag'||k==='gps'||k==='glide')e*=Math.min(1,.6+n*.1);

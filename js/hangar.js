@@ -1,7 +1,7 @@
 /* 3D-Halle der Garage. Wird erst geladen, wenn die Garage geoeffnet wird */
 import * as T from './vendor/three.min.js';
-import {build} from './models.js?v=35';
-import {detail,detailOf,drop,isNear} from './detail.js?v=35';
+import {build} from './models.js?v=36';
+import {detail,detailOf,drop,isNear} from './detail.js?v=36';
 const AI=15.5,WALL=31,HIGH=17,still=matchMedia('(prefers-reduced-motion: reduce)');
 export function hangar(cv,{planes,dims,nation,onPick}){
   const phone=Math.min(innerWidth,innerHeight)<700,r=new T.WebGLRenderer({canvas:cv,antialias:devicePixelRatio<1.75,powerPreference:'high-performance'});

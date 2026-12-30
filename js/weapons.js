@@ -1,6 +1,6 @@
 'use strict';
 /* Eigene Zeichnungen der Waffen: Form nach Bauart, Laenge nach Gewicht. Keine Bilder aus dem Spiel */
-const WCOL={aam_ir:'#8fd0ff',aam_sarh:'#8fd0ff',aam_arh:'#8fd0ff',aam_man:'#8fd0ff',arm:'#ffcf6b',asm:'#7fe0d0',agm:'#ffb08a',cruise:'#ffb08a',glide:'#b9e08a',gps:'#b9e08a',lgb:'#ff9f9f',tv:'#ff9f9f',bomb:'#c8d3da',drag:'#c8d3da',cluster:'#d9c48f',rocket:'#ffb08a',fire:'#ff9d57'};
+const WCOL={nuke:'#ffe04a',aam_ir:'#8fd0ff',aam_sarh:'#8fd0ff',aam_arh:'#8fd0ff',aam_man:'#8fd0ff',arm:'#ffcf6b',asm:'#7fe0d0',agm:'#ffb08a',cruise:'#ffb08a',glide:'#b9e08a',gps:'#b9e08a',lgb:'#ff9f9f',tv:'#ff9f9f',bomb:'#c8d3da',drag:'#c8d3da',cluster:'#d9c48f',rocket:'#ffb08a',fire:'#ff9d57'};
 function wpic(w,cls=''){
   const k=w?.k||'gun',c=WCOL[k]||'#c8d3da',m=Math.max(5,w?.m||50),b='#dfe7ec',s='#93a5b1',d='#4d606d';
   const L=Math.round(Math.max(86,Math.min(138,76+13*Math.log(m/12+1)))),x0=(140-L)/2,x1=x0+L,y=22,r=n=>+n.toFixed(1);

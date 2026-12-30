@@ -3,10 +3,10 @@
    Eine Flugabwehr schafft in einer Welle nur eine begrenzte Zahl Waffen (cap). Was darueber hinausgeht, kommt durch. Deshalb erst saettigen, dann mit
    Bomben oder Raketen hinein. Die Zahlen sind Schaetzungen aus denselben Werten wie die Abfangquote der Einzelplanung */
 const TEAM=(()=>{
-  const FAR=o=>!['gun','rocket','bomb','drag','cluster'].includes(o.k)&&o.d>=6000,VM={arm:700,agm:330,glide:260,gps:240,cruise:240,asm:280,lgb:240,tv:260,rocket:450,bomb:200,drag:180,cluster:180,gun:900};
+  const FAR=o=>!['gun','nuke','rocket','bomb','drag','cluster'].includes(o.k)&&o.d>=6000,VM={arm:700,agm:330,glide:260,gps:240,cruise:240,asm:280,lgb:240,tv:260,rocket:450,bomb:200,drag:180,cluster:180,gun:900};
   const cap=g=>g<=.05?0:1.5+g*3.2;
   /* Wirkung je Waffe, die ankommt: Treffsicherheit mal Sprengkraft, 1 = etwa ein Radar oder Werfer */
-  const EFF=o=>{const m=o.m||20,big=Math.min(1.6,.35+m/260);return{arm:1,glide:big,gps:big,cruise:1.8,agm:.75,lgb:big,tv:big,asm:1.6,rocket:o.f==='gun'?.02:Math.min(.4,.05+m/60),bomb:.45*big,drag:.6*big,cluster:.8*big}[o.k]||.4};
+  const EFF=o=>{const m=o.m||20,big=Math.min(1.6,.35+m/260);return{arm:1,glide:big,gps:big,cruise:1.8,agm:.75,lgb:big,tv:big,asm:1.6,rocket:o.f==='gun'?.02:Math.min(.4,.05+m/60),nuke:6,bomb:.45*big,drag:.6*big,cluster:.8*big}[o.k]||.4};
   const NEED=5;
   /* w: [{m,o|null}] Wert der Kombination: erwartete Treffer, davon abgezogen das Risiko aller */
   function value(w,g){const bait=w.some(q=>q.r==='bait'),C=cap(g)*(bait?.8:1),far=w.filter(q=>q.o&&FAR(q.o)),N=far.reduce((a,q)=>a+q.o.n,0),full=C?Math.min(1,N/C):1;let A=0,arm=0,risk=0,near=0;

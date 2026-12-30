@@ -18,6 +18,7 @@ function updateGarageButton(button){
     (stored?_t('✓ In deiner Garage',"✓ In your garage"):_t('+ Zur Garage hinzufügen',"+ Add to garage"));
 }
 function garageButton(u,style){
+  if(P[u]?.nk)return el('p',{class:'mu'},_t('Nuke-Flugzeug aus dem Gefecht, automatisch erkannt.','Nuke aircraft from the match, detected automatically.'));
   const button=el('button',{type:'button',class:style,'data-aircraft':u,
     on:{click:event=>{event.stopPropagation();toggleOwn(u)}}});
   updateGarageButton(button);

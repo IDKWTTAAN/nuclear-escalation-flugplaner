@@ -136,3 +136,7 @@ Die Spielkarte zeigt Fahrzeuge nur, solange sie jemand sieht. `js/seen.js` merkt
 `js/overlay.js` öffnet über „Karte im Spiel“ ein kleines Fenster, das Chrome und Edge (ab 116) immer im Vordergrund halten (Document Picture-in-Picture). Es zeigt Position, Route und Zonen, bewusst ohne Textanzeige. Am Spiel wird nichts verändert. War Thunder muss dafür randlos im Fenster laufen, im echten Vollbild verdeckt es andere Fenster.
 
 `js/listen.js` enthält die Hörproben aller Ansagen und Töne mit Erklärung.
+
+## Flugzeug automatisch erkennen
+
+Bei Live-Verbindung stellt die Seite das Flugzeug ein, das du gerade fliegst, auch wenn es nicht in der Garage ist. Nuke-Flugzeuge heißen im Spiel `<Muster>_<Nation>_killstreak`. `js/nukes.js` ordnet alle 65 aus dem Datamine zu, plant mit ihrer einen Atombombe (Abwurf ab 2.500 m) und legt sie nicht in die Garage. Fehlt ein Flugzeug in den Daten, steht das im Live-Reiter.
