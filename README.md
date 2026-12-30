@@ -130,3 +130,9 @@ Die Warntöne in `sounds/rwr` stammen aus [ALR-67-Sounds](https://github.com/Lv1
 ## Gesichtete Flugabwehr
 
 Die Spielkarte zeigt Fahrzeuge nur, solange sie jemand sieht. `js/seen.js` merkt sich jede gesichtete Flugabwehr einzeln, bis das Kampfprotokoll sie eindeutig als zerstört meldet, jemand sie abhakt oder das Gefecht wechselt.
+
+## Karte über dem Spiel
+
+`js/overlay.js` öffnet über „Karte im Spiel“ ein kleines Fenster, das Chrome und Edge (ab 116) immer im Vordergrund halten (Document Picture-in-Picture). Es zeigt Position, Route, Zonen und die Hinweise. Am Spiel wird nichts verändert. War Thunder muss dafür randlos im Fenster laufen, im echten Vollbild verdeckt es andere Fenster.
+
+`js/listen.js` enthält die Hörproben aller Ansagen und Töne mit Erklärung.
