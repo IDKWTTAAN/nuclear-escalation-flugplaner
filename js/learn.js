@@ -24,7 +24,7 @@ function learnDel(p){const L=learned(),i=L.indexOf(p);if(i>=0)L.splice(i,1);lear
 /* Das Kampfprotokoll nennt den Schuetzen: '"I-HAWK" launcher shot down Name (F-16C)'. Kommt nichts, war es ein Absturz oder ein Abbruch */
 function fell(L){if(live.map!==S.map||!S.p||Date.now()-(L.since||0)<15e3)return;const now=Date.now(),t=cfg().team;
   if((live.tas0||0)<350&&objs().some(o=>o.t===t&&(o.k==='airfield'||o.k==='main')&&Math.hypot(o.x-L.x,o.z-L.z)<4000))return;
-  const f=live.fell={x:L.x,z:L.z,t:now,p:null,ask:0,key:learnKey(),low:L.low};setTimeout(()=>judge(f,0),2500)}
+  const f=live.fell={x:L.x,z:L.z,t:now,p:null,ask:0,key:learnKey(),low:L.low,h:L.h};setTimeout(()=>judge(f,0),2500)}
 function killer(f){const me=live.me,N=P[live.type],pl=N?[N.n,N.n0].filter(Boolean):[];
   for(const q of live.raw.slice().reverse()){if(!q.at||q.at<f.t-9000)break;const m=String(q.msg||'').replace(/\u200b/g,'').replace(/\t/g,' ').trim();if(q.id<=(live.fellId||0))continue;
     /* Opfer steht am Ende: Name (Flugzeug) */
@@ -39,7 +39,7 @@ function judge(f,n){if(live.fell!==f||!live.on)return;const k=killer(f);
     s=O.map((o,i)=>({o,i,d:Math.hypot(o.x-f.x,o.z-f.z)})).filter(a=>a.o.t!==t&&!a.o.me&&unitsAt(a.o).some(([u])=>k.units.includes(u))).sort((a,b)=>a.d-b.d)[0];
     const R=s?Math.max(4000,...weaponsOf(s.o).map(w=>w.r)):0;if(s&&s.d>R*1.2)s=null;
     /* Stand sie als zerstoert auf der Karte, war das falsch oder sie ist wieder da */
-    if(s&&S.dead.includes(s.i)&&!live.dead[s.i]?.af)revive(s.i,0)}
+    if(s&&S.dead.includes(s.i)&&!live.dead[s.i]?.af)revive(s.i,0);if(s)rcFell(s.i,f)}
   remember(f,{c:k.c,by:s?oname(s.o):k.by,sx:s?Math.round(s.o.x):null,sz:s?Math.round(s.o.z):null})}
 function remember(f,q){flOwnLost(f,f.low);f.p=learnAdd({x:f.x,z:f.z,at:Date.now(),...q});f.ask=0;liveSig='';refresh(1);liveBox()}
 const learnTxt=p=>{const w=p.by?' '+_t('durch','by')+' '+p.by:p.c==='air'?' '+_t('durch einen Jäger','by a fighter'):'';return p.c==='spot'?_t(`Flugabwehr stand hier in ${p.n} Gefecht${p.n>1?'en':''}`,`Air defence stood here in ${p.n} match${p.n>1?'es':''}`):_t(`${p.n>1?p.n+'× abgeschossen':'Abgeschossen'}${w}`,`Shot down${p.n>1?' '+p.n+'×':''}${w}`)};

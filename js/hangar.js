@@ -1,13 +1,17 @@
 /* 3D-Halle der Garage. Wird erst geladen, wenn die Garage geoeffnet wird */
 import * as T from './vendor/three.min.js';
-import {build} from './models.js?v=43';
-import {finish,AISLE as AI,TURN} from './finish.js?v=43';
-import {detail,detailOf,drop,isNear} from './detail.js?v=43';
+import {build} from './models.js?v=44';
+import {finish,AISLE as AI,TURN} from './finish.js?v=44';
+import {detail,detailOf,drop,isNear,purge} from './detail.js?v=44';
+/* Zuletzt noetige Sparstufe merken, damit die Halle beim naechsten Mal nicht erst ruckelt und sich dann anpasst */
+const mem=v=>{try{if(v==null)return+localStorage.getItem('nefp-hq')||0;localStorage.setItem('nefp-hq',v)}catch(e){return 0}};
 const WALL=40,HIGH=22,still=matchMedia('(prefers-reduced-motion: reduce)');
-export function hangar(cv,{planes,dims,nation,onPick}){
-  const phone=Math.min(innerWidth,innerHeight)<700,r=new T.WebGLRenderer({canvas:cv,antialias:devicePixelRatio<1.75,powerPreference:'high-performance'});
-  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;const PR=Math.min(devicePixelRatio,phone?1.5:1.75);/* Stufen: voll, voll mit einfachem Hintergrund, leicht und etwas staerker verkleinert, Notstufe */
-  const LOW=[PR,PR,Math.max(PR*.86,Math.min(PR,1)),Math.max(PR*.74,Math.min(PR,1)),PR*.75];let prNow=PR,save=0,tries=0;r.setPixelRatio(PR);r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
+export function hangar(cv,{planes,dims,nation,onPick,playing=()=>false}){
+  const phone=Math.min(innerWidth,innerHeight)<700,r=new T.WebGLRenderer({canvas:cv,antialias:devicePixelRatio<1.75&&mem()<4,powerPreference:'high-performance'});
+  /* Software statt Grafikkarte? */
+  const gx=r.getContext(),gi=gx.getExtension('WEBGL_debug_renderer_info'),gpu=String(gx.getParameter(gi?gi.UNMASKED_RENDERER_WEBGL:gx.RENDERER)),soft=/swiftshader|llvmpipe|software|basic render/i.test(gpu);let dead=0;
+  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;const PR=Math.min(devicePixelRatio,1.5);/* Stufen: voll, voll mit einfachem Hintergrund, leicht und etwas staerker verkleinert, Notstufe. Ab Stufe 3 spiegelt der Boden nicht mehr */
+  const LOW=[PR,PR,Math.max(PR*.86,Math.min(PR,1)),Math.max(PR*.74,Math.min(PR,.9)),PR*.62];let prNow=PR,save=Math.max(0,mem()-1),tries=save?2:0,floor=null,slow=0;r.setPixelRatio(PR);r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
   const sc=new T.Scene();sc.background=new T.Color('#1b2932');sc.fog=new T.Fog('#1b2932',62,165);const cam=new T.PerspectiveCamera(38,1,.2,400);
   /* Lichtquellen, die sich im Lack spiegeln */
   {const e=new T.Scene();e.background=new T.Color('#141c22');const add=(c,k,w,h,d,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)}));m.position.set(x,y,z);e.add(m)};
@@ -20,7 +24,7 @@ export function hangar(cv,{planes,dims,nation,onPick}){
   const floorT=cnv(512,512,(g,w,h)=>{g.fillStyle='#4b5257';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){g.fillStyle=`rgba(${Math.random()>.5?'255,255,255':'0,0,0'},${Math.random()*.035})`;const q=1+Math.random()*5;g.fillRect(Math.random()*w,Math.random()*h,q,q)}for(let i=0;i<4;i++){const x=Math.random()*w,y=Math.random()*h,q=30+Math.random()*70,m=g.createRadialGradient(x,y,0,x,y,q);m.addColorStop(0,'rgba(18,20,22,.09)');m.addColorStop(1,'rgba(18,20,22,0)');g.fillStyle=m;g.fillRect(0,0,w,h)}g.strokeStyle='rgba(16,20,23,.55)';g.lineWidth=2;g.strokeRect(0,0,w,h)});
   const wallT=cnv(256,256,(g,w,h)=>{g.fillStyle='#39454d';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=16){g.fillStyle='rgba(255,255,255,.045)';g.fillRect(x,0,5,h);g.fillStyle='rgba(0,0,0,.2)';g.fillRect(x+11,0,5,h)}});
   const skyT=cnv(1024,512,(g,w,h)=>{const s=g.createLinearGradient(0,0,0,h);s.addColorStop(0,'#1f3547');s.addColorStop(.42,'#5d6f7a');s.addColorStop(.62,'#d99a62');s.addColorStop(.72,'#f3c184');s.addColorStop(.725,'#2c3437');s.addColorStop(1,'#1c2225');g.fillStyle=s;g.fillRect(0,0,w,h);g.fillStyle='#39464b';g.beginPath();g.moveTo(0,h*.73);for(let x=0;x<=w;x+=16)g.lineTo(x,h*(.705-.02*Math.sin(x/70)-.013*Math.sin(x/23)));g.lineTo(w,h*.73);g.fill();for(let i=0;i<13;i++){for(const s of[-1,1]){const k=i/12;g.fillStyle='#ffd38a';const y=h*(.735+.26*k*k),x=w/2+s*(14+260*k*k);g.beginPath();g.arc(x,y,1.2+3*k,0,7);g.fill()}}});
-  const M={wall:new T.MeshStandardMaterial({map:wallT,roughness:.8,metalness:.25}),rib:new T.MeshStandardMaterial({color:'#5c6a73',roughness:.6,metalness:.5}),lamp:new T.MeshBasicMaterial({color:'#f2f8ff'}),win:new T.MeshBasicMaterial({color:'#6f93a8'}),yel:new T.MeshStandardMaterial({color:'#d9a02c',roughness:.7,polygonOffset:true,polygonOffsetFactor:-1}),white:new T.MeshStandardMaterial({color:'#aeb7bb',roughness:.75,polygonOffset:true,polygonOffsetFactor:-1}),roof:new T.MeshStandardMaterial({color:'#222b31',roughness:.9}),red:new T.MeshStandardMaterial({color:'#9a3a30',roughness:.6})};
+  const M={/* Waende und Dach ohne Spiegelung: sieht gleich aus und kostet ein Drittel */wall:new T.MeshLambertMaterial({map:wallT}),rib:new T.MeshLambertMaterial({color:'#5c6a73'}),lamp:new T.MeshBasicMaterial({color:'#f2f8ff'}),win:new T.MeshBasicMaterial({color:'#6f93a8'}),yel:new T.MeshStandardMaterial({color:'#d9a02c',roughness:.7,polygonOffset:true,polygonOffsetFactor:-1}),white:new T.MeshStandardMaterial({color:'#aeb7bb',roughness:.75,polygonOffset:true,polygonOffsetFactor:-1}),roof:new T.MeshLambertMaterial({color:'#222b31'}),red:new T.MeshLambertMaterial({color:'#9a3a30'})};
   const box=(m,w,h,d,x,y,z,sh)=>{const q=new T.Mesh(new T.BoxGeometry(w,h,d),m);q.position.set(x,y,z);q.receiveShadow=true;q.castShadow=!!sh;hall.add(q);return q};
   /* feste Teile gleichen Materials zu einem Netz zusammenfassen */
   function pack(){const by=new Map();for(const c of hall.children)(by.get(c.material)||by.set(c.material,[]).get(c.material)).push(c);
@@ -28,7 +32,7 @@ export function hangar(cv,{planes,dims,nation,onPick}){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));const q=new T.Mesh(g,m);q.receiveShadow=true;hall.add(q)}}
   function room(len,ends){const key=len+'|'+ends.map(Math.round);if(key===built)return;built=key;reach=len;for(const c of[...hall.children]){hall.remove(c);c.geometry.dispose()}
     const front=26,L=len+front+26,mid=front-L/2;floorT.wrapS=floorT.wrapT=T.RepeatWrapping;floorT.repeat.set(WALL*2/7,L/7);wallT.wrapS=wallT.wrapT=T.RepeatWrapping;
-    const f=new T.Mesh(new T.PlaneGeometry(WALL*2,L),new T.MeshStandardMaterial({map:floorT,roughness:.52,metalness:.1}));f.rotation.x=-Math.PI/2;f.position.set(0,0,mid);f.receiveShadow=true;hall.add(f);
+    const fs=floor?.userData.s||new T.MeshStandardMaterial({map:floorT,roughness:.52,metalness:.1}),fl=floor?.userData.l||new T.MeshLambertMaterial({map:floorT}),f=floor=new T.Mesh(new T.PlaneGeometry(WALL*2,L),fs);f.userData={s:fs,l:fl};flat=0;f.rotation.x=-Math.PI/2;f.position.set(0,0,mid);f.receiveShadow=true;hall.add(f);
     for(const s of[-1,1]){const g=new T.PlaneGeometry(L,HIGH-4),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setX(i,u.getX(i)*L/5);const w=new T.Mesh(g,M.wall);w.position.set(s*WALL,(HIGH-4)/2,mid);w.rotation.y=-s*Math.PI/2;w.receiveShadow=true;hall.add(w);box(M.yel,.12,.5,L,s*(WALL-.1),1.1,mid);box(M.win,.1,2.1,L,s*(WALL-.06),HIGH-7.4,mid);
       const roof=new T.Mesh(new T.PlaneGeometry(WALL+1.5,L),M.roof);roof.position.set(s*WALL/2,HIGH-2,mid);roof.rotation.x=Math.PI/2;roof.rotation.y=s*-.13;hall.add(roof)}
     for(let z=front-4;z>front-L;z-=11){for(const s of[-1,1]){box(M.rib,.5,HIGH-4,.7,s*(WALL-.3),(HIGH-4)/2,z);const b=box(M.rib,WALL+.6,.55,.5,s*WALL/2,HIGH-2.3,z);b.rotation.z=-s*.13}for(const x of[-22,0,22])box(M.lamp,1.2,.12,6.4,x,HIGH-3.1-Math.abs(x)*.02,z-5.5)}
@@ -76,19 +80,20 @@ export function hangar(cv,{planes,dims,nation,onPick}){
   const front=()=>cv.clientWidth/Math.max(1,cv.clientHeight);
   function select(u,snap){const s=slots.get(u);if(!s)return;const was=sel;sel=u;mode='focus';const side=s.x>0?1:-1,asp=front();goal.x=s.x*.93;goal.y=s.m*.1;goal.z=s.z;goal.d=s.m*(asp<1?1.42:asp<1.5?1.3:1.16)+2.5;goal.a=-side*(asp<1?1.12:1.3);goal.e=.17;if(snap||still.matches)Object.assign(now,goal,snap&&!still.matches?{a:goal.a+side*.5,d:goal.d*1.25,e:.32}:{});if(was!==u)onPick?.(u);wake()}
   function over(){mode='hall';sel=null;Object.assign(goal,front()<1?{x:13,y:2.4,z:-14,a:-.42,e:.15,d:38}:{x:0,y:2.4,z:-4,a:0,e:.13,d:31});if(still.matches)Object.assign(now,goal);onPick?.(null);wake()}
-  const wake=()=>{if(!raf&&!document.hidden)raf=requestAnimationFrame(tick)};
+  const wake=()=>{if(!raf&&!dead&&!document.hidden)raf=requestAnimationFrame(tick)};
   function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return false;const p=r.getPixelRatio();if(cv.width!==Math.floor(w*p)||cv.height!==Math.floor(h*p)){r.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<1?56:38;
       /* Platz fuer die Karten lassen: Motiv aus der Mitte schieben */
       cam.setViewOffset(w,h,w>980?Math.min(170,w*.12):0,w<=980?h*.13:h*.05,w,h);cam.updateProjectionMatrix()}return true}
-  function tick(t){raf=0;if(!resize())return;gap=t-last;const dt=Math.min(.1,gap/1000||.016);last=t;const k=1-Math.exp(-dt*5.5);let run=0;for(const q in goal){const d=goal[q]-now[q];if(Math.abs(d)>.0015){now[q]+=d*k;run=1}else now[q]=goal[q]}
+  let flat=0;const floorQ=()=>{const v=save>2?1:0;if(v===flat||!floor)return;flat=v;floor.material=v?floor.userData.l:floor.userData.s};
+  function tick(t){raf=0;if(dead||!resize())return;/* im Gefecht gehoert die Grafikkarte dem Spiel: hoechstens 30 Bilder je Sekunde und einfache Modelle im Hintergrund */if(playing()){if(t-last<30){wake();return}save=Math.max(save,2)}gap=t-last;const dt=Math.min(.1,gap/1000||.016);last=t;const k=1-Math.exp(-dt*5.5);let run=0;for(const q in goal){const d=goal[q]-now[q];if(Math.abs(d)>.0015){now[q]+=d*k;run=1}else now[q]=goal[q]}
     if(todo.length){make();run=1}lod();
     const ce=Math.cos(now.e);let x=now.x+Math.sin(now.a)*ce*now.d,y=now.y+Math.sin(now.e)*now.d,z=now.z+Math.cos(now.a)*ce*now.d;x=Math.max(-WALL+1.4,Math.min(WALL-1.4,x));y=Math.max(.7,Math.min(HIGH-4.4,y));z=Math.min(24,z);cam.position.set(x,y,z);cam.lookAt(now.x,now.y,now.z);
     const wait=run?9:5,lz=mode==='hall'?z-28:now.z,lx=mode==='hall'?0:now.x*.6;if(Math.abs(sun.target.position.z-lz)>wait||Math.abs(sun.target.position.x-lx)>2||!run&&(sun.target.position.z!==lz||sun.target.position.x!==lx)){sun.position.set(lx+9,31,lz+11.5);sun.target.position.set(lx,0,lz);r.shadowMap.needsUpdate=true}
-    for(const s of slots.values()){const v=Math.abs(s.z-z)<150&&(s.u===sel||Math.hypot(s.x-x,s.z-z)>s.m*.62);if(s.g.visible!==v){s.g.visible=v;r.shadowMap.needsUpdate=true}if(s.hi){const far=s.u!==sel&&Math.hypot(s.x-x,s.z-z)>s.m*(save?s.far?.75:.9:s.far?1.35:1.6);if(far!==s.far||s.hi.userData.f!==far){s.far=s.hi.userData.f=far;s.hi.userData.far(far)}}if(s.tag)s.tag.visible=Math.abs(s.z-z)<90}
+    for(const s of slots.values()){const v=Math.abs(s.z-z)<(save>2?95:150)&&(s.u===sel||Math.hypot(s.x-x,s.z-z)>s.m*.62);if(s.g.visible!==v){s.g.visible=v;r.shadowMap.needsUpdate=true}if(s.hi){const far=s.u!==sel&&Math.hypot(s.x-x,s.z-z)>s.m*(save?s.far?.75:.9:s.far?1.35:1.6);if(far!==s.far||s.hi.userData.f!==far){s.far=s.hi.userData.f=far;s.hi.userData.far(far)}}if(s.tag)s.tag.visible=Math.abs(s.z-z)<90}
     /* Tempo halten, ohne sichtbar unscharf zu werden: zuerst vereinfachte Modelle im Hintergrund, dann in zwei kleinen Schritten die Aufloesung.
        Nur wenn es weit unter 25 Bildern je Sekunde bleibt, geht es tiefer. Ladepausen zaehlen nicht mit */
-    const mov=run||drag&&t-dragT<250;if(mov&&!loading&&!todo.length){if(frames++>3&&gap<400){ema+=(gap-ema)*.12;if(t-prT>500){if(ema>23&&save<LOW.length-1&&(save<LOW.length-2||ema>42)){save++;prT=t;ema=16;tries++}else if(ema<18.5&&save&&t-prT>2500*Math.min(8,tries)){save--;prT=t}}}}else frames=0;
-    const pr=mov?LOW[save]:PR;if(Math.abs(pr-prNow)>.01&&(mov||!drag)){prNow=pr;r.setPixelRatio(pr);resize()}
+    const mov=run||drag&&t-dragT<250;if(mov&&!loading&&!todo.length){if(frames++>3&&gap<400){ema+=(gap-ema)*.12;if(t-prT>500){if(ema>23&&save<LOW.length-1&&(save<LOW.length-2||ema>36)){save+=ema>55&&save<2?2:1;prT=t;ema=16;tries++;mem(save)}else if(ema<18.5&&save&&t-prT>2500*Math.min(8,tries)){save--;prT=t;mem(save)}else if(ema>45&&save===LOW.length-1&&!slow){slow=1;dispatchEvent(new Event('nefp:slow3d'))}}}}else frames=0;
+    floorQ();const pr=mov||playing()?LOW[save]:PR;if(Math.abs(pr-prNow)>.01&&(mov||!drag)){prNow=pr;r.setPixelRatio(pr);resize()}
     r.render(sc,cam);if(run)wake();else if(drag&&prNow<PR){clearTimeout(rest);rest=setTimeout(wake,280)}}
   /* Bedienung */
   const pt=new Map();let pinch=0;const P2=e=>({x:e.clientX,y:e.clientY});
@@ -99,6 +104,7 @@ export function hangar(cv,{planes,dims,nation,onPick}){
   const lim=z=>Math.max(-reach+6,Math.min(2,z)),zoom=f=>{if(mode==='hall')goal.z=lim(goal.z+(f-1)*26);else{const m=slots.get(sel)?.m||15;goal.d=Math.max(m*.72,Math.min(m*2.3,goal.d*f))}wake()};
   cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0022))},{passive:false});
   const ray=new T.Raycaster(),v2=new T.Vector2();function hit(e){const b=cv.getBoundingClientRect();v2.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);ray.setFromCamera(v2,cam);let best=null,bd=1e9;const p=new T.Vector3();for(const s of slots.values()){if(!s.g.visible)continue;p.set(s.x,1.6,s.z);const d=ray.ray.distanceToPoint(p),l=p.distanceTo(cam.position);if(d<s.m*.3&&l<bd){bd=l;best=s.u}}return best}
-  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();dispatchEvent(new Event('nefp:no3d'))});
-  document.addEventListener('visibilitychange',wake);new ResizeObserver(wake).observe(cv);
-  return{set,select,over,wake,info:()=>({calls:r.info.render.calls,tris:r.info.render.triangles,tex:r.info.memory.textures,save,ema:Math.round(ema),pr:prNow}),near:isNear,step(d){if(!order.length)return;const i=order.indexOf(sel);select(order[(i<0?0:i+d+order.length)%order.length])},get mode(){return mode},get busy(){return todo.length>0||loading>0||!!raf||[...slots.values()].some(s=>detailOf(s.u)&&!s.bad&&!s.hi)&&slots.size<=MAXD}}}
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!dead)dispatchEvent(new Event('nefp:no3d'))});
+  document.addEventListener('visibilitychange',wake);const ro=new ResizeObserver(wake);ro.observe(cv);
+  function free(){dead=1;cancelAnimationFrame(raf);clearTimeout(rest);ro.disconnect();document.removeEventListener('visibilitychange',wake);todo=[];for(const s of slots.values()){if(s.hi)drop(s.hi);s.tag?.material.map.dispose()}slots.clear();sc.traverse(o=>{if(o.isMesh){o.geometry?.dispose();for(const m of[].concat(o.material)){m.map?.dispose();m.dispose()}}});sc.environment?.dispose();purge();r.dispose();r.forceContextLoss()}
+  return{set,select,over,wake,free,soft,gpu,info:()=>({calls:r.info.render.calls,tris:r.info.render.triangles,tex:r.info.memory.textures,save,ema:Math.round(ema),pr:prNow}),near:isNear,step(d){if(!order.length)return;const i=order.indexOf(sel);select(order[(i<0?0:i+d+order.length)%order.length])},get mode(){return mode},get busy(){return todo.length>0||loading>0||!!raf||[...slots.values()].some(s=>detailOf(s.u)&&!s.bad&&!s.hi)&&slots.size<=MAXD}}}
