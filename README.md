@@ -190,3 +190,15 @@ Die Zusatzrechnungen laufen im zweiten Worker aus `js/team.js`.
 
 - Höchstens zwei Karten im Speicher, Sichtlinien höchstens 64 MB je Rechner, der zweite Rechner endet nach drei Minuten ohne Arbeit.
 - Die große Karte wird nur gezeichnet, wenn sie zu sehen ist.
+
+## Konvois merken (`js/convoy.js`)
+
+- Jedes gesichtete Fahrzeug bleibt in `live.cv`, bis das Kampfprotokoll es als zerstört meldet, es abgehakt wird, das Gefecht wechselt oder es 30 Minuten niemand gesehen hat. Überlebt Tod und Neuladen (`sessionStorage`).
+- Wer sich beim Hinsehen bewegt hat, wird geradeaus weitergerechnet, höchstens 4 km. Hohles Quadrat: zuletzt gesehen. Lkw-Zeichen: vermutete Stelle, das ist auch der Zielpunkt der Route. Der Kreis ist die Unsicherheit, geschätzt mit 20 km/h.
+- `veh` in `names.json`: Namen der Lkw und Panzer im Protokoll mit Art und Team. Ist ein Abschuss nicht eindeutig, bleibt das Fahrzeug stehen.
+
+## Schiffe (`js/ships.js`)
+
+- Die Kartendaten kennen nur den Rundkurs. Zeigt die Spielkarte ein Schiff, wird es dem passenden Kurs zugeordnet (Symbol, Abstand, erwartete Stelle) und danach mit gemessenem Tempo weitergerechnet.
+- `S.mv[i][3] = 1`: Stelle bekannt, der Rechner nimmt nur diesen Punkt als Gefahr statt des ganzen Kurses. Nach 15 Minuten ohne Sicht wieder den ganzen Kurs.
+- Noch nicht gesichtete Schiffe sind bei laufendem Live blass.

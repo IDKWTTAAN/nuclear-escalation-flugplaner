@@ -33,7 +33,7 @@ class Engine{
   }
   see(p,x,z,alt){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),k=Math.min(p.n-1,Math.floor(d/STEP));let a=Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*AZ)%AZ;return alt>=p.t[a*p.n+k]}
   /* Alle Stellungen der Karte plus vom Spieler eingetragene Punkte */
-  obs(st){if(!st.mv)return this.obs0(st);const k=JSON.stringify(st.mv);if(this.mvk===k&&this.mvs===st)return this.mvv;const O=this.obs0(st).slice();for(const i in st.mv)if(O[i])O[i]={...O[i],x:st.mv[i][0],z:st.mv[i][1],t:st.mv[i][2]||O[i].t};this.mvk=k;this.mvs=st;return this.mvv=O}
+  obs(st){if(!st.mv)return this.obs0(st);const k=JSON.stringify(st.mv);if(this.mvk===k&&this.mvs===st)return this.mvv;const O=this.obs0(st).slice();for(const i in st.mv)if(O[i])O[i]={...O[i],x:st.mv[i][0],z:st.mv[i][1],t:st.mv[i][2]||O[i].t,...(st.mv[i][3]?{p:null}:{})};this.mvk=k;this.mvs=st;return this.mvv=O}
   obs0(st){return st.spots&&st.spots.length?this.data.maps[st.map].v[st.variant].concat(st.spots):this.data.maps[st.map].v[st.variant]}
   threats(st){ // gegnerische Luftabwehr als Liste einzelner Waffen
     const D=this.data,mp=D.maps[st.map],out=[];

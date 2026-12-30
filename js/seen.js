@@ -4,7 +4,7 @@
    live.aa: {id,x,z,ic,t0,t,vis,r: gemeldeter Abschuss wartet} */
 live.aa=[];let aaId=0;
 const isAA=q=>q.type==='ground_model'&&q.foe&&/^(SAM|SPAA|AirDefen[cs]e)$/i.test(q.icon),aaUnit=u=>!!D.aa?.[u]||/^(SAM|SPAA|Radar)$/i.test(live.names?.icons?.[u]||'');
-const aaClear=()=>{live.aa=[]};
+const aaClear=()=>{live.aa=[];live.cv=[];shClear()};
 function seenIn(){if(!live.map||live.map!==S.map||live.ask)return;const now=Date.now(),M=live.aa,V=live.o.filter(isAA),um=new Set,uv=new Set,pr=[];
   /* wiedererkennen: sichtbar gebliebene nah, lange nicht gesehene duerfen inzwischen ein Stueck gefahren sein */
   V.forEach((q,i)=>M.forEach((m,j)=>{const d=Math.hypot(m.x-q.x,m.z-q.z),age=(now-m.t)/1e3;if(d<Math.min(2500,250+age*12))pr.push([d+(m.ic===q.icon?0:400),i,j])}));pr.sort((a,b)=>a[0]-b[0]);
