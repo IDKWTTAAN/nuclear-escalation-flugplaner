@@ -102,10 +102,15 @@ class Engine{
     if(st.avoid){const F=this.field({...st,avoid:null}),m=F.m,tot=F.tot.map(q=>q.slice()),s=m.def.half*.075,R=Math.ceil(2*s/m.cell);
       for(const p of st.avoid){const ci=Math.floor((p[0]+m.def.half)/m.cell),cj=Math.floor((p[1]+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-p[0])**2+((j+.5)*m.cell-m.def.half-p[1])**2;if(d2<s*s*4){const v=.05*Math.exp(-d2/(2*s*s));for(let l=0;l<3;l++)tot[l][j*N+i]+=v}}}
       return{...F,tot,nets:null}}
-    /* tr: schon einmal geflogener Weg. In seinem Streifen kostet jeder Kilometer nur ein Drittel, also fuehrt die Route von selbst dorthin */
-    if(st.tr){const F=this.field({...st,tr:null}),k=this.fk+JSON.stringify(st.tr);if(this.trk===k)return this.trv;const m=F.m,tot=F.tot.map(q=>q.slice()),f=new Float32Array(N*N).fill(1);
-      for(let i=0;i<st.tr.length;i++){const a=st.tr[Math.max(0,i-1)],b=st.tr[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/m.cell));for(let s=0;s<=n;s++){const c=this.cellOf(m,a[0]+(b[0]-a[0])*s/n,a[1]+(b[1]-a[1])*s/n),x=c%N,z=(c/N)|0;for(let j=-2;j<3;j++)for(let q=-2;q<3;q++)if(x+q>=0&&x+q<N&&z+j>=0&&z+j<N){const e=(z+j)*N+x+q,v=Math.max(Math.abs(q),Math.abs(j))<2?.33:.6;if(v<f[e])f[e]=v}}}
-      for(let l=0;l<3;l++)for(let c=0;c<N*N;c++)tot[l][c]*=f[c];this.trk=k;return this.trv={...F,tot,nets:new Map()}}
+    /* Wuensche fuer den Weg. Sie aendern nur, wo geplant wird, nie das angezeigte Risiko.
+       tr: schon einmal geflogener Weg, dort kostet jeder Kilometer nur ein Drittel. path: selbst gezeichnete Strecke, gut 4 km daneben wird es teuer.
+       gap: rote Zone zaehlt dreifach, damit sich auch schmale gelbe Luecken lohnen */
+    if(st.tr||st.path||st.gap){const F=this.field({...st,tr:null,path:null,gap:null}),k=this.fk+JSON.stringify([st.tr,st.path,st.gap]),C=this.wish||=[];const hit=C.find(q=>q.k===k);if(hit)return hit.v;const m=F.m,tot=F.tot.map(q=>q.slice()),h=m.def.half;
+      if(st.tr){const f=new Float32Array(N*N).fill(1);for(let i=0;i<st.tr.length;i++){const a=st.tr[Math.max(0,i-1)],b=st.tr[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/m.cell));for(let s=0;s<=n;s++){const c=this.cellOf(m,a[0]+(b[0]-a[0])*s/n,a[1]+(b[1]-a[1])*s/n),x=c%N,z=(c/N)|0;for(let j=-2;j<3;j++)for(let q=-2;q<3;q++)if(x+q>=0&&x+q<N&&z+j>=0&&z+j<N){const e=(z+j)*N+x+q,v=Math.max(Math.abs(q),Math.abs(j))<2?.33:.6;if(v<f[e])f[e]=v}}}
+        for(let l=0;l<3;l++)for(let c=0;c<N*N;c++)tot[l][c]*=f[c]}
+      if(st.gap)for(let l=0;l<3;l++)for(let c=0;c<N*N;c++){const v=F.sam[l][c];if(v>.05)tot[l][c]+=2*v+.03}
+      if(st.path)for(let c=0;c<N*N;c++){const x=(c%N+.5)*m.cell-h,z=(((c/N)|0)+.5)*m.cell-h,d=Engine.off(st.path,x,z),v=d<4000?0:.4+.8*Math.min(1,(d-4000)/12000);if(v)for(let l=0;l<3;l++)tot[l][c]+=v}
+      const v={...F,tot,nets:new Map()};C.unshift({k,v});C.length=Math.min(C.length,3);return v}
     const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.learn,st.dead,st.P,st.mv,st.fl,st.ter]);
     if(this.fk===key)return this.fv;
     const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st),{sam:sam0,qa,qb,net}=this.samField(st,m,P,T),sam=this.flown(st,m,this.learn(st,m,sam0),F),tot=[0,1,2].map(()=>new Float32Array(N*N));this.net=net;
@@ -154,6 +159,18 @@ class Engine{
       this.each(m,t,P,[0,1,2],(c,l,v,sx,sz)=>{sam[l][c]+=g*v;if(am){qa[l][c]+=v*am*(sx*sx-sz*sz);qb[l][c]+=v*am*2*sx*sz}})}
     if(old)for(const a of sam)for(let c=0;c<a.length;c++)if(a[c]<1e-5)a[c]=0;
     const r={base,dk,m,rk,T,ids:have,sam,qa,qb,net};C.unshift(r);C.length=Math.min(C.length,3);return r}
+  /* Abstand eines Punkts zu einem Linienzug */
+  static off(L,x,z){let d=1e9;for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i],dx=b[0]-a[0],dz=b[1]-a[1],u=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(a[0]+dx*u-x,a[1]+dz*u-z))}return d}
+  /* Luecken: Stellen auf dem tiefen Hinweg, an denen es links und rechts rot ist, auf dem Weg selbst aber gruen oder gelb */
+  gaps(F,legs){const m=F.m,S=F.sam[0],h=m.def.half,red=(x,z)=>Math.abs(x)<h&&Math.abs(z)<h&&S[this.cellOf(m,x,z)]>=.05,out=[];let cur=null,s0=0;const end=()=>{if(cur&&cur.b-cur.a>=1500)out.push(cur);cur=null};
+    for(const l of legs){if(l.ph)break;if(l.l||l.l0){end();s0+=l.d;continue}const n=Math.max(1,Math.round(l.d/500)),dx=(l.b[0]-l.a[0])/l.d,dz=(l.b[1]-l.a[1])/l.d;
+      for(let i=0;i<n;i++){const s=(i+.5)/n*l.d,x=l.a[0]+dx*s,z=l.a[1]+dz*s,w=[0,0];if(!red(x,z))for(const q of[0,1]){const g=q?1:-1;for(let e=400;e<=9000;e+=400)if(red(x+dz*g*e,z-dx*g*e)){w[q]=e;break}}
+        if(!w[0]||!w[1]){if(cur&&s0+s-cur.b>1500)end();continue}
+        const y=S[this.cellOf(m,x,z)]>=.012?1:0;cur||={a:s0+s,b:0,w:1e9,y:0};cur.b=s0+s;cur.y=Math.max(cur.y,y);if(w[0]+w[1]<cur.w){cur.w=w[0]+w[1];cur.p=[[x-dz*w[0],z+dx*w[0]],[x+dz*w[1],z-dx*w[1]]];cur.at=s0+s}}
+      s0+=l.d}
+    end();return out.sort((a,b)=>a.w-b.w).slice(0,3).sort((a,b)=>a.at-b.at).map(g=>({w:g.w,y:g.y,at:Math.round(g.at),len:Math.round(g.b-g.a),p:g.p.map(q=>q.map(Math.round))}))}
+  /* Kilometer in roter Zone auf dem tiefen Hinweg */
+  redKm(F,legs){let k=0;for(const l of legs)if(!l.ph&&!l.l&&!l.l0){const n=Math.max(1,Math.round(l.d/500));for(let i=0;i<n;i++){const u=(i+.5)/n;if(F.sam[0][this.cellOf(F.m,l.a[0]+(l.b[0]-l.a[0])*u,l.a[1]+(l.b[1]-l.a[1])*u)]>=.05)k+=l.d/n}}return Math.round(k)}
   cellOf(m,x,z){const f=v=>Math.max(0,Math.min(N-1,Math.floor((v+m.def.half)/m.cell)));return f(z)*N+f(x)}
   /* Dijkstra ueber Zellen x Ebenen. src: [[Knoten,Kosten]] */
   dijkstra(F,src,w,{rev=0,stop=null}={}){
@@ -252,7 +269,7 @@ class Engine{
     });
     res.sort((a,b)=>b.score-a.score);
     // die besten Ziele genau nachrechnen, damit Liste und Route dasselbe sagen
-    for(const q of res.slice(0,8)){const o=this.obs(st)[q.oi],r=this.route(st,q.oi,q.c,'safe');if(r){q.risk=r.risk;q.score=q.pts**.6*this.fit(st,o,q.role,q.c)*Math.exp(-q.risk*av)}}
+    for(const q of res.slice(0,8)){const o=this.obs(st)[q.oi],r=this.best2(st,q.oi,q.c);if(r){q.risk=r.risk;q.score=q.pts**.6*this.fit(st,o,q.role,q.c)*Math.exp(-q.risk*av)}}
     for(const q of res)delete q.c;
     res.sort((a,b)=>b.score-a.score);this.mk=mk;return this.mv=res;
   }
@@ -275,15 +292,17 @@ class Engine{
     // Abflug ab Abwurfpunkt zu einem beliebigen eigenen Platz: rueckwaerts von den Plaetzen gerechnet
     const goal=this.obs(st),start=S.map(([q,i])=>[Math.abs(this.cellOf(m,q.x,q.z)-path[0]%(N*N)),i]).sort((a,b)=>a[0]-b[0])[0][1],so=start<0?{x:st.from[0],z:st.from[1]}:goal[start];
     if(st.eg===0){const inn=this.simplify(F,path);inn[0].x=so.x;inn[0].z=so.z;const z=inn[inn.length-1];if(o.way){z.x=o.x;z.z=o.z}return this.describe(st,F,{oi,o,inn,out:[{...z}],start,home:-1,L,mode})}
-    const homes=this.spawns({...st,spawn:-2},F),B=st.avoid?this.dijkstra(F,homes.map(([q])=>[this.cellOf(m,q.x,q.z),0]),w,{rev:1,stop:[best]}):this.net_(st,F,w,1);
+    const FB=st.path?this.field({...st,path:null}):F,homes=this.spawns({...st,spawn:-2},F),B=st.avoid?this.dijkstra(F,homes.map(([q])=>[this.cellOf(m,q.x,q.z),0]),w,{rev:1,stop:[best]}):this.net_(st,FB,w,1);
     const back=[];if(B.dist[best]<1e8)for(let u=best;u>=0;u=B.prev[u])back.push(u);else back.push(best);
     const hb=back[back.length-1]%(N*N),ho=homes.map(([q,i])=>[Math.abs(this.cellOf(m,q.x,q.z)-hb),i]).sort((a,b)=>a[0]-b[0])[0][1];
     const h=goal[ho];
-    const inn=this.simplify(F,path),out=this.simplify(F,back);
+    const inn=this.simplify(F,path),out=this.simplify(FB,back);
     inn[0].x=so.x;inn[0].z=so.z;out[out.length-1].x=h.x;out[out.length-1].z=h.z;
     if(o.way){const z=inn[inn.length-1];z.x=out[0].x=o.x;z.z=out[0].z=o.z}
     return this.describe(st,F,{oi,o,inn,out,start,home:ho,L,mode});
   }
+  /* die sicherere von zwei Planungen: normal und mit dem Blick auf Luecken in der roten Zone */
+  best2(st,oi,L){const a=this.route(st,oi,L,'safe');if(!a||a.red<500||st.path)return a;const b=this.route({...st,gap:1},oi,L,'safe');return b&&b.risk<a.risk?b:a}
   /* Vergleich der eigenen Startfelder fuer dieses Ziel: einmal rueckwaerts vom Abwurfpunkt rechnen */
   starts(st,oi,L){
     const F=this.field(st),m=F.m,o=this.obs(st)[oi],src=this.relCells(F,st,o,this.relOf(st,o,L)).map(([u,d])=>[u,(o.way?0:this.pop(F,u,L.k))+d/1000*.0015]);
@@ -321,13 +340,13 @@ class Engine{
       legs.push({ph,a:[a.x,a.z],b:[b.x,b.z],l,l0:la,d:Math.round(d),hdg:Math.round((Math.atan2(b.x-a.x,b.z-a.z)*180/Math.PI+360)%360),seen:lst(seen),hid:lst(hid).filter(q=>!Object.keys(seen).some(s=>T[s].oi===q.oi)),rs:+rs.toFixed(3),rf:+rf.toFixed(3),gmax:Math.round(mxg),sea:sea/(n+1)>.7?1:0,val:Math.round(val/(n+1)),net:nt/(n+1)>.2&&Object.keys(hid).some(ti=>T[ti].k==='arh'&&T[ti].r>=28000&&!seen[ti])?1:0})}};
     go(r.inn,0);const mark=dist;go(r.out,1);
     const rp=r.inn[r.inn.length-1];
-    return{oi:r.oi,mode:r.mode,start:r.start,home:r.home,inn:r.inn,out:r.out,legs,prof,dist:Math.round(dist),dIn:Math.round(mark),risk:+(risk+pop).toFixed(3),pop:+pop.toFixed(3),sam:+(sr+pop).toFixed(3),air:+fr.toFixed(3),rel:{x:rp.x,z:rp.z,l:rp.l,d:Math.round(Math.hypot(rp.x-r.o.x,rp.z-r.o.z)),hdg:Math.round((Math.atan2(r.o.x-rp.x,r.o.z-rp.z)*180/Math.PI+360)%360)}};
+    return{red:this.redKm(F,legs),gaps:this.gaps(F,legs),oi:r.oi,mode:r.mode,start:r.start,home:r.home,inn:r.inn,out:r.out,legs,prof,dist:Math.round(dist),dIn:Math.round(mark),risk:+(risk+pop).toFixed(3),pop:+pop.toFixed(3),sam:+(sr+pop).toFixed(3),air:+fr.toFixed(3),rel:{x:rp.x,z:rp.z,l:rp.l,d:Math.round(Math.hypot(rp.x-r.o.x,rp.z-r.o.z)),hdg:Math.round((Math.atan2(r.o.x-rp.x,r.o.z-rp.z)*180/Math.PI+360)%360)}};
   }
   plan(st,oi,roles,force){
     const o=this.obs(st)[oi],role=Engine.roleFor(o.k),alts=[];
-    for(const c of this.cands(st,o,roles)){const r=this.route(st,oi,c,'safe');if(r)alts.push({f:c.f,k:c.k,risk:r.risk,d:r.rel.d,l:r.rel.l,s:this.fit(st,o,role,c)*Math.exp(-r.risk*Engine.av(st)),ic:this.shoot(st,o,c),c})}
+    for(const c of this.cands(st,o,roles)){const r=this.best2(st,oi,c);if(r)alts.push({f:c.f,k:c.k,risk:r.risk,d:r.rel.d,l:r.rel.l,s:this.fit(st,o,role,c)*Math.exp(-r.risk*Engine.av(st)),ic:this.shoot(st,o,c),c})}
     alts.sort((a,b)=>b.s-a.s);const pick=alts.find(a=>a.f===force)||alts[0];if(!pick)return{routes:[],alts:[]};
-    const L=pick.c,routes=this.variants(st,oi,L),starts=this.starts(st,oi,L);for(const a of alts)delete a.c;return{routes,alts,starts,f:pick.f};
+    const L=pick.c,routes=this.variants(st,oi,L),starts=st.path?[]:this.starts(st,oi,L);for(const a of alts)delete a.c;return{routes,alts,starts,f:pick.f};
   }
   /* Teamplanung: fuer jeden Mitspieler alle brauchbaren Waffen gegen dieses Ziel mit Risiko, Weg und Abfangquote.
      bait: Punkt am Rand der Reichweite, an dem einer das Radar beschaeftigt, abseits des Angriffswegs */
@@ -352,7 +371,7 @@ class Engine{
     O.forEach((o,oi)=>{if(o.t===st.team||o.me&&!o.live||st.dead&&st.dead.includes(oi)||o.k==='cover'||o.k==='spaa'&&!o.live)return;let d=g?Math.hypot(o.x-g[0],o.z-g[1]):1e9;const P=o.p?this.shipPts(o.p):[[o.x,o.z]];for(const p of P)for(let i=1;i<tr.length;i++){const a=tr[i-1],b=tr[i],dx=b[0]-a[0],dz=b[1]-a[1],u=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(a[0]+dx*u-p[0],a[1]+dz*u-p[1]))}if(d<15e3)L.push([d,oi,o])});
     const res=[];for(const [d,oi,o] of L.sort((a,b)=>a[0]-b[0]).slice(0,16)){const role=Engine.roleFor(o.k),pts=this.points(st,o),last=g&&Math.hypot(o.x-g[0],o.z-g[1])<800?1:0;let top=null;
       /* das letzte Ziel steht noch: dafuer darf es vom anderen Feld aus auch schwerer sein */
-      for(const c of this.cands(st,o,roles).slice(0,4)){const r=this.route(st,oi,c,'safe');if(!r||r.risk>(last?lim*1.8+.3:lim))continue;const s=pts**.6*this.fit(st,o,role,c)*Math.exp(-r.risk*Engine.av(st));if(!top||s>top.s)top={oi,d:Math.round(d),pts,risk:r.risk,start:r.start,f:c.f,s,last,on:this.along(tr,r)}}
+      for(const c of this.cands(st,o,roles).slice(0,4)){const r=this.best2(st,oi,c);if(!r||r.risk>(last?lim*1.8+.3:lim))continue;const s=pts**.6*this.fit(st,o,role,c)*Math.exp(-r.risk*Engine.av(st));if(!top||s>top.s)top={oi,d:Math.round(d),pts,risk:r.risk,start:r.start,f:c.f,s,last,on:this.along(tr,r)}}
       if(top)res.push(top)}
     return res.sort((a,b)=>b.s-a.s).slice(0,3)}
   /* Atombombe: lohnende Ziele in drei Gruppen. pts zaehlt alles im Umkreis von 3 km mit, sea ist der Anteil des Hinwegs ueber Wasser */
@@ -361,15 +380,17 @@ class Engine{
     const val=o=>['convoy','column'].includes(o.k)&&o.n?o.n*20:this.points(s,o),E=O.map((o,oi)=>({o,oi})).filter(({o,oi})=>o.t!==s.team&&!(o.me&&!o.live)&&!(s.dead&&s.dead.includes(oi))),B={field:[],sam:[],army:[]};
     for(const {o,oi} of E){const k=K(o);if(!k)continue;let pts=0,more=0;for(const q of E)if(Math.hypot(q.o.x-o.x,q.o.z-o.z)<3000){pts+=val(q.o);if(q.oi!==oi&&q.o.k!=='cover')more++}
       let b=1e9;for(const [u] of this.relCells(F,s,o,Engine.release('nuke',c.w)))b=Math.min(b,G.dist[u]+this.pop(F,u,'nuke'));if(b<1e8)B[k].push({k,oi,o,pts,more,b})}
-    const out=[];for(const k in B){const L=B[k].sort((a,b)=>k==='field'?a.b-b.b:b.pts**.6*Math.exp(-b.b*.6)-a.pts**.6*Math.exp(-a.b*.6)).slice(0,4).map(q=>{const r=this.route(s,q.oi,c,'safe');if(!r)return null;let sea=0,up=0;for(const l of r.legs)if(!l.ph){if(l.sea)sea+=l.d;up=l.l||l.l0?up+l.d:0}sea/=Math.max(1,r.dIn);
+    const out=[];for(const k in B){const L=B[k].sort((a,b)=>k==='field'?a.b-b.b:b.pts**.6*Math.exp(-b.b*.6)-a.pts**.6*Math.exp(-a.b*.6)).slice(0,4).map(q=>{const r=this.best2(s,q.oi,c);if(!r)return null;let sea=0,up=0;for(const l of r.legs)if(!l.ph){if(l.sea)sea+=l.d;up=l.l||l.l0?up+l.d:0}sea/=Math.max(1,r.dIn);
         return{k,oi:q.oi,pts:q.pts,more:q.more,risk:r.risk,sea:+sea.toFixed(2),start:r.start,km:Math.round(r.dIn/1000),pop:Math.max(1,Math.round(((r.rel.l?up:0)+r.rel.d)/1000)),s:q.pts**.6*Math.exp(-r.risk*Engine.av(s))*(k==='field'?.75+.25*sea:1)*(.3+.7*this.shoot(s,q.o,c).hit)}}).filter(Boolean);out.push(...L.sort((a,b)=>b.s-a.s).slice(0,k==='field'?3:2))}
     return out}
   variants(st,oi,L){
+    /* eigene Strecke: die gezeichnete und zum Vergleich die automatische */
+    if(st.path){const o=this.route(st,oi,L,'safe'),s={...st,path:null},a=this.variants(s,oi,L).sort((x,y)=>x.risk-y.risk)[0];if(o)o.mode='own';if(a)a.mode='auto';return[o,a].filter(Boolean)}
     const A=this.route(st,oi,L,'safe');if(!A)return[];
     const mid=[];[A.inn].forEach(q=>{for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],n=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.z-a.z)/(2*this.maps[st.map].def.half*.035)));for(let k=0;k<n;k++){const x=a.x+(b.x-a.x)*(k+.5)/n,z=a.z+(b.z-a.z)*(k+.5)/n;const o=this.obs(st)[oi],s=A.inn[0],R=2*this.maps[st.map].def.half*.06;if(Math.hypot(x-o.x,z-o.z)>R&&Math.hypot(x-s.x,z-s.z)>R)mid.push([Math.round(x),Math.round(z)])}}});
-    const B=this.route({...st,avoid:mid.slice(0,40)},oi,L,'alt'),C=this.route(st,oi,L,'fast');
+    const B=this.route({...st,avoid:mid.slice(0,40)},oi,L,'alt'),C=this.route(st,oi,L,'fast'),G=this.route({...st,gap:1},oi,L,'safe');if(G)G.mode='gap';
     // Risiko der Ausweichroute ohne den kuenstlichen Aufschlag: describe() nutzt nur sam/fighter-Felder
-    const all=[A,B&&B.risk<A.risk*2+.35?B:null,C].filter(Boolean),uniq=[];
+    const all=[A,G&&G.red<A.red*.75-300&&G.risk<A.risk*1.7+.35||G&&G.risk<A.risk-.05?G:null,B&&B.risk<A.risk*2+.35?B:null,C].filter(Boolean),uniq=[];
     for(const r of all)if(!uniq.some(q=>Math.abs(q.dist-r.dist)<1500&&Math.abs(q.risk-r.risk)<.03&&q.start===r.start&&q.rel.l===r.rel.l))uniq.push(r);
     return uniq;
   }
