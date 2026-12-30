@@ -82,7 +82,7 @@ function hpick(u){HG.sel=u||false;for(const b of $$('.hstrip button')){const on=
 /* Karte zum gewaehlten Flugzeug */
 function hcard(){const c=$('.hcard'),u=HG.sel;if(!c)return;c.hidden=!u||!P[u];if(c.hidden)return;const p=P[u],s=gpts(u),n=natOf(u);
   const best=p.lo_?asPlane(u,()=>['sead','depot','air'].map(r=>{const l=loadFor(r);return l?.w?.length?[r,l.w[0]]:null}).filter(Boolean)):[];
-  c.replaceChildren(el('div',{class:'hname'},el('img',{src:`img/flags/${n}.svg`,alt:NAT[n]||''}),el('h3',{},p.n)),el('p',{class:'mu'},[p.c,p.f!==p.n?p.f:null].filter(Boolean).join(', ')),
+  c.replaceChildren(el('div',{class:'hname'},el('img',{src:`img/flags/${n}.svg`,alt:NAT[n]||''}),el('h3',{},p.n)),el('p',{class:'mu'},[_t(p.c,{'Jäger':'Fighter','Jagdbomber':'Strike aircraft','Bomber':'Bomber'}[p.c]||p.c),p.f!==p.n?p.f:null].filter(Boolean).join(', ')),
     el('dl',{class:'facts'},el('dt',{},'Battle Rating'),el('dd',{class:'hbr'},brT(p.br)),p.v0?el('dt',{},_t('Tempo im Tiefflug',"Speed at low level")):null,p.v0?el('dd',{},_t(`etwa ${nf(p.v0)} km/h`,`about ${nf(p.v0)} km/h`)):null,s?el('dt',{},_t('Punkte geholt',"Points earned")):null,s?el('dd',{},nf(s)):null,
       ...best.flatMap(([r,[w,k]])=>[el('dt',{},{sead:_t('Gegen SAMs',"Against SAMs"),depot:_t('Gegen Depots',"Against depots"),air:_t('Luftkampf',"Air combat")}[r]),el('dd',{},`${k}× ${W[w].n}`)])),
     ...(HG.api?.near(u)?[el('p',{class:'mu',style:'font-size:.85em'},_t('3D-Modell einer eng verwandten Version.',"3D model of a closely related version."))]:[]),
