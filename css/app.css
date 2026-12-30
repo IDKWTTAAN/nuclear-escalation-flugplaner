@@ -304,3 +304,5 @@ button,select,summary{touch-action:manipulation}button:active{transform:translat
 .whl{margin:8px 0;padding-left:20px;display:grid;gap:6px}
 .hempty{text-shadow:0 1px 10px #0b1116,0 0 3px #0b1116}.hempty span{color:#eef3f5}
 .fell.ok{border-color:#6fdc8c;background:#6fdc8c12}.fell.ok .tl{margin-top:4px}
+.fell.own{border-color:#7fd6ff;background:#7fd6ff12}.fell.own .seg{margin-top:8px}.tgl.on{background:var(--am);color:#1b1405;border-color:var(--am)}.tgl:disabled{opacity:.5}#map.pin{touch-action:none}
+#mapbar .tgl{white-space:nowrap;flex:none}.fell .row{display:flex;flex-wrap:wrap;gap:8px}

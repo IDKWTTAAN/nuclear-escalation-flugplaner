@@ -1,0 +1,37 @@
+'use strict';
+/* Eigene Strecke: grob auf die Karte zeichnen, der Rechner sucht im Streifen darum den besten Weg (engine.js, st.path).
+   DR: Zeichnen laeuft gerade {on,p,drag}, S.path: fertige Strecke {k,p,s}. Dazu die Luecken in der roten Zone auf der Karte */
+const DR={on:0,p:[],drag:0};
+const pathOn=()=>S.path&&S.path.k===learnKey();
+function setDraw(b){DR.on=b?1:0;DR.p=[];DR.drag=0;$('#map').classList.toggle('pin',!!b);if(b){closeTip();if(pinMode)setPin(false);$('#map').classList.add('pin');tab('map')}drawBar();if(b)note(_t('Zeichne deine Strecke mit gedrückter Maus oder tippe einzelne Punkte','Hold the mouse and draw your route, or tap single points'));else if(!busy)$('#busy').hidden=true;draw()}
+function drawBtns(){return DR.on?[el('button',{type:'button',class:'tgl on',disabled:!DR.p.length,on:{click:drawEnd}},_t('Fertig','Done')),el('button',{type:'button',class:'tgl',on:{click:()=>setDraw(0)}},_t('Abbrechen','Cancel'))]:[el('button',{type:'button',class:'tgl','aria-pressed':String(!!pathOn()),on:{click:()=>setDraw(1)}},el('i',{style:'background:#7fd6ff'}),_t('Strecke zeichnen','Draw route'))]}
+/* aus app.js: Zeiger auf der Karte. Gibt 1 zurueck, wenn das Zeichnen ihn verbraucht */
+function drawMove(e){if(!DR.on||ptr.size!==1)return 0;const q=[Math.round(ux(e.offsetX)),Math.round(uz(e.offsetY))],z=DR.p[DR.p.length-1];if(!DR.drag){DR.drag=1;DR.p.push(q);return 1}if(Math.hypot(q[0]-z[0],q[1]-z[1])*view.s>5)DR.p.push(q);draw();return 1}
+function drawUp(e,tap){if(!DR.on)return 0;if(DR.drag){DR.drag=0;if(DR.p.length>3)drawEnd();else drawBar();return 1}if(tap){DR.p.push([Math.round(ux(e.offsetX)),Math.round(uz(e.offsetY))]);drawBar();draw()}return 1}
+addEventListener('keydown',e=>{if(!DR.on)return;if(e.key==='Escape')setDraw(0);if(e.key==='Enter'&&DR.p.length){e.preventDefault();drawEnd()}});
+function drawEnd(){const P0=DR.p,n=Math.max(1,Math.ceil(P0.length/45)),p=P0.filter((_,i)=>i%n===0||i===P0.length-1);if(!p.length)return setDraw(0);const O=objs(),t=cfg().team,a=p[0],z=p[p.length-1],D_=(o,q)=>Math.hypot(o.x-q[0],o.z-q[1]),free=(o,i)=>o.t!==t&&!S.dead.includes(i)&&o.k!=='cover'&&(o.k!=='spaa'||o.live);
+  S.path={k:learnKey(),p};S.ag=null;setDraw(0);
+  /* Anfang an einem eigenen Feld: dort starten */
+  if(p.length>1&&!(S.live&&live.from&&S.here)){const f=O.map((o,i)=>[D_(o,a),i,o]).filter(([d,i,o])=>d<20e3&&o.t===t&&!S.dead.includes(i)&&(o.k==='airfield'||o.k==='main'||o.c==='aircraftcarrier'&&P[S.p].cv)).sort((x,y)=>x[0]-y[0])[0];S.spawn=f?f[1]:null}
+  /* Ende an einem Gegnerziel: das ist der Auftrag. Sonst das bisherige Ziel, wenn es in der Naehe liegt, dann das beste dort */
+  const cur=S.oi!=null&&O[S.oi]&&free(O[S.oi],S.oi)?S.oi:null,near=O.map((o,i)=>[D_(o,z),i,o]).filter(([d,i,o])=>d<5000&&free(o,i)).sort((x,y)=>x[0]-y[0])[0],r=ranks.filter(q=>O[q.oi]&&D_(O[q.oi],z)<25e3)[0];
+  target(p.length<2&&cur!=null?cur:near?near[1]:cur!=null&&D_(O[cur],z)<45e3?cur:r?r.oi:cur)}
+function drawClear(){S.path=null;refresh(1)}
+/* Linienzug fuer den Rechner: Startfeld, gezeichnete Punkte, Ziel. In der Luft faellt weg, was schon hinter einem liegt */
+function pathFor(){if(!pathOn()||S.oi==null)return null;const O=objs(),o=O[S.oi];let p=S.path.p;const me=S.live&&live.from&&S.here?live.from:null,s=me?{x:me[0],z:me[1]}:S.spawn!=null?O[S.spawn]:null;if(me){let b=0,m=1e12;p.forEach((q,i)=>{const d=Math.hypot(q[0]-me[0],q[1]-me[1]);if(d<m){m=d;b=i}});p=p.slice(b)}return[...(s?[[Math.round(s.x),Math.round(s.z)]]:[]),...p,[Math.round(o.x),Math.round(o.z)]]}
+
+/* ---------- Anzeige ---------- */
+/* der Abschnitt, der am meisten Risiko bringt */
+function worst(r){let s=0,b=null;for(const l of r.legs){if(l.ph)break;if(!b||l.rs+l.rf>b.v)b={v:l.rs+l.rf,at:s,l};s+=l.d}return b}
+function pathBox(){if(!pathOn())return null;const O=objs(),o=routes.find(r=>r.mode==='own'),a=routes.find(r=>r.mode==='auto'),k=[el('b',{},_t('Deine eigene Strecke gilt','Your own route is active'))];
+  if(!o)k.push(el('p',{class:'mu'},busy?_t('Rechne …','Calculating …'):_t('So lässt sich das Ziel nicht erreichen. Du siehst die automatische Route.','The target cannot be reached this way. You see the automatic route.')));
+  else{const w=worst(o),by=w?[...new Set(w.l.seen.map(q=>oname(O[q.oi])))].slice(0,2):[];
+    k.push(el('p',{class:'mu'},a&&a.risk<o.risk-.15?_t(`Automatisch wäre es ${LV(a.risk)<LV(o.risk)?`„${LVT[LV(a.risk)]}“ statt „${LVT[LV(o.risk)]}“`:'etwas sicherer'}. Unten kannst du vergleichen.`,`The automatic route would be ${LV(a.risk)<LV(o.risk)?`“${LVT[LV(a.risk)]}” instead of “${LVT[LV(o.risk)]}”`:'slightly safer'}. You can compare them below.`):_t('Sie ist etwa so gut wie die automatische.','It is about as good as the automatic one.')));
+    if(w&&w.v>.12&&by.length)k.push(el('p',{class:'mu'},_t(`Gefährlichster Abschnitt nach ${km(w.at)}: ${by.join(' und ')} ${by.length>1?'sehen':'sieht'} dich dort.`,`Most dangerous part after ${km(w.at)}: ${by.join(' and ')} can see you there.`)))}
+  return el('div',{class:'fell own',role:'status'},...k,el('div',{class:'row'},el('button',{type:'button',class:'btn',on:{click:()=>setDraw(1)}},_t('Neu zeichnen','Redraw')),el('button',{type:'button',class:'btn',on:{click:drawClear}},_t('Automatisch planen','Plan automatically'))))}
+const rName=(q,i)=>q.mode==='own'?_t('Deine Strecke','Your route'):q.mode==='auto'?_t('Automatische Route','Automatic route'):i===0?_t('Sicherste Route',"Safest route"):q.mode==='gap'?_t('Durch die Lücken','Through the gaps'):q.dist===Math.min(...routes.map(x=>x.dist))?_t('Kürzeste Route',"Shortest route"):_t('Ausweichroute',"Alternative route");
+const redT=q=>q.red>=500?_t(`, davon ${km(q.red)} in Rot`,`, ${km(q.red)} of it in red`):'';
+const gapsOf=r=>(r.gaps||[]).filter(g=>g.w>=1200),gapW=g=>_t(`${nf(Math.round(g.w/1000))} km`,`${nf(Math.round(g.w/1000))} km`);
+function gapBox(r){const G=gapsOf(r);if(!G.length)return null;return el('div',{style:'margin-top:12px'},el('b',{},_t('Lücken in der roten Zone','Gaps in the red zone')),el('ul',{class:'x'},G.map(g=>el('li',{},_t(`Nach ${km(g.at)}: etwa ${gapW(g)} breit und ${km(g.len)} lang, ${g.y?'nur Gelb':'sogar Grün'}.`,`After ${km(g.at)}: about ${gapW(g)} wide and ${km(g.len)} long, ${g.y?'yellow only':'even green'}.`)))),el('p',{class:'mu'},_t('Dort tief bleiben und genau auf der Linie fliegen.','Stay low there and fly exactly on the line.')))}
+function paintDraw(){const L=DR.on?DR.p:pathOn()?S.path.p:null;if(L&&L.length){for(const [c,w] of[['#0c1216',7],['#7fd6ff',3]]){cx.beginPath();L.forEach((p,i)=>i?cx.lineTo(X(p[0]),Z(p[1])):cx.moveTo(X(p[0]),Z(p[1])));cx.strokeStyle=c;cx.lineWidth=w;cx.lineJoin=cx.lineCap='round';cx.setLineDash(w<5&&!DR.on?[9,8]:[]);cx.globalAlpha=DR.on?1:.75;cx.stroke()}cx.setLineDash([]);cx.globalAlpha=1;if(L.length<12)for(const p of L){cx.beginPath();cx.arc(X(p[0]),Z(p[1]),5,0,7);cx.fillStyle='#7fd6ff';cx.fill();cx.lineWidth=2;cx.strokeStyle='#0c1216';cx.stroke()}}
+  const r=routes[S.mode];if(r&&S.rt&&!DR.on)for(const g of gapsOf(r)){const [a,b]=g.p.map(p=>[X(p[0]),Z(p[1])]),n=Math.hypot(b[0]-a[0],b[1]-a[1]);if(n<9)continue;const dx=-(b[1]-a[1])/n*7,dy=(b[0]-a[0])/n*7;for(const [c,w] of[['#0c1216',6],[g.y?'#ffd24d':'#6fdc8c',2.8]]){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();for(const q of[a,b]){cx.moveTo(q[0]-dx,q[1]-dy);cx.lineTo(q[0]+dx,q[1]+dy)}cx.moveTo(...a);cx.lineTo(...b);cx.stroke()}if(view.s>.0035){const s=b[0]>a[0]?b:a;txt(_t('Lücke ','Gap ')+gapW(g),s[0]+12,s[1],g.y?'#ffd24d':'#6fdc8c',600,13,'left')}}}

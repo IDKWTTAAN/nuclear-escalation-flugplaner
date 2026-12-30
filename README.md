@@ -160,3 +160,9 @@ Liegt der Punkt höchstens 500 m neben einem bekannten Gegnerziel, wird dieses Z
 - **Rückweg:** Im Auftrag lässt sich einstellen, dass der Heimflug nicht mitzählt (`st.eg = 0`). Risiko, Zielliste und Startfeld gelten dann nur bis zum Abwurf.
 - **Strecke nochmal:** Während Live läuft, wird der wirklich geflogene Weg des laufenden Einsatzes gemerkt (nur im Arbeitsspeicher). Nach Tod oder Landung sucht `again` im Rechner Ziele bis 15 km neben dem Weg, die höchstens etwa so gefährlich sind wie das letzte. Der neue Einsatz startet von einem anderen Feld, weil das benutzte eine Weile gesperrt ist, und führt auf den bekannten Weg. Mit Atombombe ist jedes Feld erlaubt.
 - **Atombombe:** `nukes` vergleicht Flugfelder, SAM-Gruppen und Konvois ab vier Fahrzeugen, samt bestem Startfeld und Anteil über Wasser. Schnelle Jets kommen tief an und ziehen gut 6 km vorher hoch, Bomber unter 800 km/h steigen früher. Der Umkreis von 3 km für Nebenziele ist angenommen, die Spieldaten nennen keinen Wirkradius.
+
+## Eigene Strecke und Lücken (`js/draw.js`)
+
+- **Strecke zeichnen:** Über der Karte grob ziehen oder Punkte tippen (Enter fertig, Esc abbrechen). `st.path` macht Wege ab 4 km neben der Linie teuer, der Rechner sucht im Streifen den besten Weg. Beginnt die Linie an einem eigenen Feld, wird dort gestartet, endet sie an einem Gegnerziel, wird das der Auftrag. Zum Vergleich kommt immer die automatische Route mit.
+- **Lücken:** Zusätzlich zur normalen Planung läuft eine mit dreifach teurer roter Zone (`st.gap`). Ist sie sicherer oder deutlich kürzer in Rot, erscheint sie als eigene Route. `gaps` meldet Stellen, an denen es links und rechts rot ist, der Weg selbst aber grün oder gelb. Das Raster ist 1,2 km fein, schmalere Lücken werden nicht angezeigt.
+- Beides ändert nur die Wegsuche. Das angezeigte Risiko rechnet immer mit den echten Werten.
