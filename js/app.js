@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=37';
+const VER='?v=38';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString(_t('de-DE',"en-GB"),{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -195,6 +195,7 @@ const startN=(i,O)=>i<0?_t('deine Position',"your position"):oname(O[i]);
 function altT(l){if(l.l0!==l.l)return l.l>l.l0?_t(`steigen auf ${LAY[l.l]}`,`climb to ${LAY[l.l]}`):_t(`sinken auf ${LAY[l.l]}`,`descend to ${LAY[l.l]}`);return l.l?LAY[l.l]:l.sea?_t('unter 20 m übers Wasser',"below 20 m over water"):_t('auf Baumhöhe',"at treetop height")}
 const HD=h=>String(h).padStart(3,'0')+'°';
 function attack(r,o,L,l){const w=l?.w.map(([b,n])=>[W[b],n]).find(([w])=>!w.k.startsWith('aam')),n=w?.[1]||0,nm=w?w[0].n:_t('Bordkanone',"Gun"),d=km(r.rel.d),t=[],site=o.k==='sam_s'||o.k==='sam_l',R=r.rel;
+  if(o.way)return[_t('Hier liegt dein Punkt. Die Route führt genau darüber, danach geht es zurück.','This is your point. The route leads exactly over it, then back home.')];
   const arh=weaponsOf(o).some(q=>q.k==='arh'),low=R.l===0,cc=P[S.p].cc||0,field=o.k==='airfield'||o.k==='main';
   switch(L.gun?'gun':L.k){
     case'arm':t.push(_t(`Nur so weit hochziehen, bis das Radar aufschaltet. Bei ${d} feuern, sofort wieder runter.`,`Climb only until the radar locks. Fire at ${d}, then straight back down.`));t.push(site?(arh?_t(`Diese Stellung strahlt meist weiter. ${n>=2?'Feuere 2 bis 3 '+nm+' dicht hintereinander, damit eine durchkommt.':'Eine einzelne Rakete wird oft abgefangen.'}`,`This site usually keeps its radar on. ${n>=2?"Fire 2 to 3 "+nm+" in quick succession so that one gets through.":"A single missile is often intercepted."}`):_t('Nicht früher schießen: Sie schaltet das Radar vor weit gestarteten Raketen ab. Erst unter etwa 10 km reicht die Flugzeit nicht mehr zum Abschalten.',"Do not fire earlier: it shuts its radar down when missiles come from far away. Only below about 10 km is the flight time too short for that.")):_t('Das Frühwarnradar steht nach 15 Minuten wieder.',"The early warning radar is back after 15 minutes."));break;

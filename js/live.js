@@ -34,7 +34,7 @@ function liveIn(o,i){
   if(live.follow&&live.pos&&view&&live.map===S.map){view.x=live.pos[0];view.z=live.pos[1]}
   live.pq=pickPoi(live.o.filter(q=>q.type==='point_of_interest'));live.o=live.o.filter(q=>q.type!=='point_of_interest');if(detect())return;fields();seenIn();liveSpots();pingIn();flightsIn();draw()}
 /* Der eigene Punkt von der Spielkarte (Mitteltaste). Es gibt immer nur einen, tot verschwindet er kurz.
-   Liegt er an einem Gegnerziel, wird das zum Auftrag, sonst entsteht dort ein eigenes Ziel. An eigenen Plaetzen ist er nur Wegpunkt */
+   Liegt er hoechstens 500 m neben einem Gegnerziel, wird das zum Auftrag. Sonst fuehrt die Route genau zu ihm */
 /* nennt das Spiel kurz den alten und den neuen Punkt zugleich, gilt der neue */
 function pickPoi(L){const p=live.poi;if(L.length<2||!p)return L[0]||null;const at=(q,x,z)=>x!=null&&Math.hypot(q.x-x,q.z-z)<150;return L.find(q=>!at(q,p.rx,p.rz)&&!at(q,p.ox,p.oz))||L.find(q=>at(q,p.rx,p.rz))||L[0]}
 /* Schnellweg: sobald die Kartenantwort da ist, ohne auf die uebrigen Abfragen zu warten */
@@ -43,9 +43,9 @@ function pingIn(){const q=live.pq,p=live.poi;if(!live.map||live.map!==S.map||!S.
   if(!q){if(p&&live.pos&&++p.gone>4){dropPing();live.poi=null;if(S.oi==null)refresh()}return}
   /* Markierung sofort nachziehen, die Route erst, wenn der Punkt wirklich woanders liegt */
   if(p&&Math.hypot(p.rx-q.x,p.rz-q.z)<150){p.gone=0;p.x=q.x;p.z=q.z;return}
-  dropPing();const n=live.poi={x:q.x,z:q.z,rx:q.x,rz:q.z,ox:p?.rx,oz:p?.rz,gone:0,o:null},t=cfg().team,L=objs().map((o,i)=>({o,i,d:Math.hypot(o.x-q.x,o.z-q.z)})).filter(a=>a.d<1200&&!S.dead.includes(a.i)).sort((a,b)=>a.d-b.d+(/^(cover|spaa)$/.test(a.o.k)-/^(cover|spaa)$/.test(b.o.k))*1500),h=L.find(a=>a.o.t!==t);
-  if(live.ping){let oi=h?.i;if(!h&&!L.length){const s={k:'base',t:3-t,i:1,me:1,ping:1,x:Math.round(q.x),z:Math.round(q.z),e:D.eras.map(()=>D.comps.findIndex(c=>!c.length))};S.spots=[...S.spots,s];oi=objs().indexOf(s)}if(oi!=null){S.oi=oi;S.force=null;S.role=null;closeTip();refresh()}}
-  n.n=L.length?oname(L[0].o):'';if(live.pos&&live.mode!=='tones')alertOut('point',at(n),1);hud()}
+  dropPing();const n=live.poi={x:q.x,z:q.z,rx:q.x,rz:q.z,ox:p?.rx,oz:p?.rz,gone:0,o:null},t=cfg().team,L=objs().map((o,i)=>({o,i,d:Math.hypot(o.x-q.x,o.z-q.z)})).filter(a=>a.d<1200&&!S.dead.includes(a.i)).sort((a,b)=>a.d-b.d+(/^(cover|spaa)$/.test(a.o.k)-/^(cover|spaa)$/.test(b.o.k))*1500),h=L.find(a=>a.o.t!==t&&a.d<500);
+  if(live.ping){let oi=h?.i;if(!h){const s={k:'base',way:1,t:3-t,i:1,me:1,ping:1,x:Math.round(q.x),z:Math.round(q.z),e:D.eras.map(()=>D.comps.findIndex(c=>!c.length))};S.spots=[...S.spots,s];oi=objs().indexOf(s)}if(oi!=null){S.oi=oi;S.force=null;S.role=null;closeTip();refresh()}}
+  n.n=h?oname(h.o):L[0]&&L[0].d<500?oname(L[0].o):'';if(live.pos&&live.mode!=='tones')alertOut('point',at(n),1);hud()}
 function dropPing(){if(!S.spots.some(o=>o.ping))return;const cur=S.oi!=null?objs()[S.oi]:null;S.spots=S.spots.filter(o=>!o.ping);const j=cur?objs().indexOf(cur):-1;S.oi=j<0?null:j}
 const pingT=()=>{const p=live.poi;if(!p||!live.pos||live.hd==null)return'';const d=Math.hypot(p.x-live.pos[0],p.z-live.pos[1]),v=live.tas/3.6,s=v>60?Math.round(d/v):null;
   return _t(`Dein Punkt${p.n?` (${p.n})`:''}: ${clockT(p.x,p.z)} Uhr, Kurs ${HD(Math.round(((Math.atan2(p.x-live.pos[0],p.z-live.pos[1])/rad+360)%360)/5)*5%360)}, ${km(d)}${s==null?'':s<100?`, ${s} s`:`, ${Math.round(s/60)} min`}`,`Your point${p.n?` (${p.n})`:''}: ${clockT(p.x,p.z)} o'clock, heading ${HD(Math.round(((Math.atan2(p.x-live.pos[0],p.z-live.pos[1])/rad+360)%360)/5)*5%360)}, ${km(d)}${s==null?'':s<100?`, ${s} s`:`, ${Math.round(s/60)} min`}`)};
