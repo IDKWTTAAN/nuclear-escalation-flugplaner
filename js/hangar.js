@@ -1,8 +1,8 @@
 /* 3D-Halle der Garage. Wird erst geladen, wenn die Garage geoeffnet wird */
 import * as T from './vendor/three.min.js';
-import {build} from './models.js?v=44';
-import {finish,AISLE as AI,TURN} from './finish.js?v=44';
-import {detail,detailOf,drop,isNear,purge} from './detail.js?v=44';
+import {build} from './models.js?v=45';
+import {finish,AISLE as AI,TURN} from './finish.js?v=45';
+import {detail,detailOf,drop,isNear,purge} from './detail.js?v=45';
 /* Zuletzt noetige Sparstufe merken, damit die Halle beim naechsten Mal nicht erst ruckelt und sich dann anpasst */
 const mem=v=>{try{if(v==null)return+localStorage.getItem('nefp-hq')||0;localStorage.setItem('nefp-hq',v)}catch(e){return 0}};
 const WALL=40,HIGH=22,still=matchMedia('(prefers-reduced-motion: reduce)');
@@ -72,7 +72,7 @@ export function hangar(cv,{planes,dims,nation,onPick,playing=()=>false}){
   function lod(){if(loading||todo.length||drag)return;const by=[...slots.values()].filter(s=>detailOf(s.u)&&!s.bad).sort((a,b)=>(b.u===sel)-(a.u===sel)||Math.abs(a.z-goal.z)-Math.abs(b.z-goal.z));
     for(const s of by.slice(MAXD))if(s.hi){s.g.remove(s.hi);drop(s.hi);s.hi=null;if(!s.low)simple(s);s.low&&(s.low.visible=true)}
     const s=by.slice(0,MAXD).find(s=>!s.hi);if(!s)return;loading=1;
-    (async()=>{try{const m=await detail(s.u,planes[s.u],dims[s.u]||[15,10],nation(s.u));if(!m||slots.get(s.u)!==s)return;m.scale.setScalar(size(s.u).k);const tx=new Set();m.traverse(o=>o.isMesh&&o.material.map&&tx.add(o.material.map));for(const t of tx){r.initTexture(t);await new Promise(q=>setTimeout(q))}
+    (async()=>{try{const m=await detail(s.u,planes[s.u],dims[s.u]||[15,10],nation(s.u));if(!m||slots.get(s.u)!==s)return;m.scale.setScalar(size(s.u).k);const tx=new Set();m.traverse(o=>o.isMesh&&o.material.map&&tx.add(o.material.map));for(const t of tx){r.initTexture(t);/* liegt jetzt auf der Grafikkarte, die Kopie im Arbeitsspeicher (bis 9 MB je Bild) wird nicht mehr gebraucht */const im=t.source?.data;if(typeof ImageBitmap!=='undefined'&&im instanceof ImageBitmap)im.close();await new Promise(q=>setTimeout(q))}
       await r.compileAsync(m,cam,sc).catch(()=>{});if(slots.get(s.u)!==s)return drop(m);s.hi=m;s.g.add(m);if(s.low)s.low.visible=false;r.shadowMap.needsUpdate=true}catch(e){s.bad=true;if(!s.low&&slots.get(s.u)===s)simple(s)}finally{loading=0;wake()}})()}
   const brText=b=>(1+Math.floor(b/3)+[0,.3,.7][b%3]).toFixed(1);
   /* Kamera: Blickpunkt und Kugelkoordinaten, weich nachgezogen */
