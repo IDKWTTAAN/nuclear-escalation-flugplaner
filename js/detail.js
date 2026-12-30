@@ -1,8 +1,8 @@
 /* Detaillierte Flugzeugmodelle aus models/ (FlightGear, GPL). Werden einzeln und erst bei Bedarf geladen.
    Baureihen ohne eigene Datei bleiben beim Modell aus models.js. */
 import * as T from './vendor/three.min.js';
-import {typeOf,paintOf,camo} from './models.js?v=37';
-const V='?v=37',D={f16:'f16',f15:'f15',f14:'f14',f18:'f18',f18e:'f18',f4:'f4',f5:'f20',f20:'f20',f104:'f104',f106:'f106',f102:'f106',f117:'f117',f35:'f35',f86:'f86',fj4:'f86',f8:'f8',a4:'a4',a4m:'a4k',a6:'a6',a10:'a10',harrier:'harrier',av8b:'av8b',b52:'b52',
+import {typeOf,paintOf,camo} from './models.js?v=38';
+const V='?v=38',D={f16:'f16',f15:'f15',f14:'f14',f18:'f18',f18e:'f18',f4:'f4',f5:'f20',f20:'f20',f104:'f104',f106:'f106',f102:'f106',f117:'f117',f35:'f35',f86:'f86',fj4:'f86',f8:'f8',a4:'a4',a4m:'a4k',a6:'a6',a10:'a10',harrier:'harrier',av8b:'av8b',b52:'b52',
   mig17:'mig15',mig21:'mig21',mig23:'mig23',mig27:'mig23',mig29:'mig29',su25:'su25',su25t:'su25',su27:'su27',su33:'su37',yak130:'yak130',m346:'yak130',mirage3:'mirage3',kfir:'mirage3',iar93:'jaguar',j35:'f35',j7e:'mig21',mirageF1:'mirageF1',mirage2000:'mirage2000',etendard:'etendard',mystere:'mystere',rafale:'rafale',
   ef2000:'ef2000',tornado:'tornado',jaguar:'jaguar',t2:'jaguar',alphajet:'alphajet',hawk:'hawk',g91:'g91',viggen:'viggen',draken:'draken',gripen:'gripen',hunter:'hunter',lightning:'lightning',buccaneer:'buccaneer',vixen:'vixen',venom:'venom'};
 /* Baumuster, die nur aehnlich sind: das zeigt die Garage an */

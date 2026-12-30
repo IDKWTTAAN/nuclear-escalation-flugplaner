@@ -193,6 +193,8 @@ class Engine{
       case'bomb':return[[0,0,2.5,0],[1,0,4.5,0]];
       default:return[[0,0,1.5,0]]; // Hochwiderstandsbomben, Streubomben
     }}
+  /* o.way: eigener Punkt, dorthin wird geflogen statt nur bis auf Waffenreichweite */
+  relOf(st,o,L){return o.way?[[0,0,.7,0],[1,0,.7,0],[2,0,.7,0]]:Engine.release(L.k,{...L.w,far:this.isArh(st,o)})}
   relCells(F,st,o,rel){
     const m=F.m,out=[],pol=this.polar(m,o.x,o.z,60000);
     for(const [l,a,b,los] of rel){const R=Math.ceil(b*1000/m.cell)+1,cc=this.cellOf(m,o.x,o.z),ci=cc%N,cj=(cc/N)|0;
@@ -258,9 +260,9 @@ class Engine{
   /* Komplette Route */
   route(st,oi,L,mode){
     const w={safe:2.4,alt:2,fast:.45}[mode]||1.6,F=this.field(st),m=F.m,o=this.obs(st)[oi];
-    const S=this.spawns(st,F),rel=Engine.release(L.k,{...L.w,far:this.isArh(st,o)}),R=this.relCells(F,st,o,rel);if(!R.length)return null;
+    const S=this.spawns(st,F),rel=this.relOf(st,o,L),R=this.relCells(F,st,o,rel);if(!R.length)return null;
     const G=st.avoid?this.dijkstra(F,S.map(([q])=>[this.cellOf(m,q.x,q.z),0]),w,{stop:R.map(q=>q[0])}):this.net_(st,F,w);
-    let best=-1,bc=1e9;for(const [u,d] of R){const c=G.dist[u]+this.pop(F,u,L.k)+d/1000*.0015;if(c<bc){bc=c;best=u}}
+    let best=-1,bc=1e9;for(const [u,d] of R){const c=G.dist[u]+(o.way?0:this.pop(F,u,L.k))+d/1000*.0015;if(c<bc){bc=c;best=u}}
     if(best<0||bc>=1e8)return null;
     const path=[];for(let u=best;u>=0;u=G.prev[u])path.push(u);path.reverse();
     // Abflug ab Abwurfpunkt zu einem beliebigen eigenen Platz: rueckwaerts von den Plaetzen gerechnet
@@ -270,11 +272,12 @@ class Engine{
     const start=S.map(([q,i])=>[Math.abs(this.cellOf(m,q.x,q.z)-path[0]%(N*N)),i]).sort((a,b)=>a[0]-b[0])[0][1],so=start<0?{x:st.from[0],z:st.from[1]}:this.obs(st)[start],h=this.obs(st)[ho];
     const inn=this.simplify(F,path),out=this.simplify(F,back);
     inn[0].x=so.x;inn[0].z=so.z;out[out.length-1].x=h.x;out[out.length-1].z=h.z;
+    if(o.way){const z=inn[inn.length-1];z.x=out[0].x=o.x;z.z=out[0].z=o.z}
     return this.describe(st,F,{oi,o,inn,out,start,home:ho,L,mode});
   }
   /* Vergleich der eigenen Startfelder fuer dieses Ziel: einmal rueckwaerts vom Abwurfpunkt rechnen */
   starts(st,oi,L){
-    const F=this.field(st),m=F.m,o=this.obs(st)[oi],src=this.relCells(F,st,o,Engine.release(L.k,{...L.w,far:this.isArh(st,o)})).map(([u,d])=>[u,this.pop(F,u,L.k)+d/1000*.0015]);
+    const F=this.field(st),m=F.m,o=this.obs(st)[oi],src=this.relCells(F,st,o,this.relOf(st,o,L)).map(([u,d])=>[u,(o.way?0:this.pop(F,u,L.k))+d/1000*.0015]);
     if(!src.length)return[];const pu=new Map(src),SP=this.spawns({...st,spawn:-2},F),G=this.dijkstra(F,src,2.4,{rev:1,stop:SP.map(([q])=>this.cellOf(m,q.x,q.z))});
     return SP.map(([q,i])=>{const c=this.cellOf(m,q.x,q.z);let km=0,u=c;if(G.dist[c]>=1e8)return null;while(G.prev[u]>=0){const v=G.prev[u],A=this.pt(m,u),B=this.pt(m,v);km+=Math.hypot(A.x-B.x,A.z-B.z)/1000;u=v}
       return{i,risk:+(G.pure[c]+pu.get(u)).toFixed(3),km:Math.round(km)}}).filter(Boolean).sort((a,b)=>a.risk-b.risk);
@@ -293,7 +296,7 @@ class Engine{
   }
   /* Etappen mit sichtbaren und verdeckten Stellungen, Gesamtrisiko und Hoehenprofil */
   describe(st,F,r){
-    const pop=this.pop(F,(q=>q.l*N*N+this.cellOf(F.m,q.x,q.z))(r.inn[r.inn.length-1]),r.L.k);
+    const pop=r.o.way?0:this.pop(F,(q=>q.l*N*N+this.cellOf(F.m,q.x,q.z))(r.inn[r.inn.length-1]),r.L.k);
     const m=F.m,T=F.T,legs=[],prof=[];let dist=0,risk=0,fr=0,sr=0;
     const pol=T.map(t=>t.pts.map(p=>this.polar(m,p[0],p[1],t.r)));
     const go=(pts,ph)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b.x-a.x,b.z-a.z);
