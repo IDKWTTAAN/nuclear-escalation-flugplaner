@@ -28,5 +28,17 @@ for u in U:
     g=glob.glob(f'{DM}/aces.vromfs.bin_u/gamedata/units/*/{u}.blkx')
     r=g and json.load(open(g[0])).get('onRadarAs')
     if isinstance(r,str): I[u]=''.join(w.upper() if w in('sam','ifv','mlrs','tbm') else w.capitalize() for w in r.split('_'))
-json.dump({'verbs':V,'air':AV,'icons':I,'names':N},open(f'{OUT}/data/names.json','w'),ensure_ascii=False,separators=(',',':'))
+# Fahrzeuge der Konvois und Kolonnen: Name -> [Art, Team]. Team 1 faehrt immer Ost, Team 2 West
+VH={};CU={}
+for f in('factory_equip','factory_tank'):
+    t=open(f'{DM}/aces.vromfs.bin_u/templates/nuclear_escalation/{f}.blkx',encoding='utf-8').read()
+    import re
+    for u in re.findall(r'"name": "([^"]+)"',t):
+        if re.match(r'(wheeled_vehicles/)?(us|ussr|germ)_',u) and not re.search(r'HEAT|AP|flak|flarak|9a33|btr_zd|zprk|zsu',u): CU[u]=['convoy' if '/' in u else 'column',1 if 'ussr_' in u else 2]
+for r in rows('units.csv'):
+    if r and r[0].endswith('_1') and r[0][:-2] in CU:
+        for v in r[1:22]:
+            v=cl(v)
+            if len(v)>2: VH.setdefault(v,CU[r[0][:-2]])
+json.dump({'veh':VH,'verbs':V,'air':AV,'icons':I,'names':N},open(f'{OUT}/data/names.json','w'),ensure_ascii=False,separators=(',',':'))
 print(len(N),'Namen, ohne Namen:',miss,V[:4])
