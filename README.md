@@ -122,3 +122,11 @@ Bei verbundenem Spiel zählt `js/flights.js` jeden Flug mit: den eigenen, die de
 - **Gemeinsam:** Mit Zustimmung gehen die Summen an `/api/flights` und helfen allen. Alte Werte verlieren am Tag 1 %. Nur auf der Vercel-Adresse.
 
 Die Warntöne in `sounds/rwr` stammen aus [ALR-67-Sounds](https://github.com/Lv100Latios/ALR-67-Sounds) (MIT-Lizenz).
+
+## Kurs- und Teamansagen
+
+`js/guide.js` sagt auf Wunsch Kurs und Höhe an, immer zusammen, und zwar bei jeder Änderung oder alle 20 Sekunden. Das ist getrennt von den Warnungen einstellbar, genau wie die Teamansagen (neuer Auftrag, Countdown, auslösen, ködern, zu früh, zu spät). Warnungen haben Vorrang. Wer weit von der Route abkommt, bekommt eine neue ab der eigenen Position. Neue Texte stehen in `js/voice.js`, die Blöcke für ElevenLabs heißen `nav1` und `team1`.
+
+## Gesichtete Flugabwehr
+
+Die Spielkarte zeigt Fahrzeuge nur, solange sie jemand sieht. `js/seen.js` merkt sich jede gesichtete Flugabwehr einzeln, bis das Kampfprotokoll sie eindeutig als zerstört meldet, jemand sie abhakt oder das Gefecht wechselt.

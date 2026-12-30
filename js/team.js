@@ -21,9 +21,10 @@ async function tmSync(op='sync',arg=null){if(!TM.up&&TM.up!==null)return;if(TM.b
   if(!TM.id||!TM.key){TM.id=crypto.randomUUID();TM.key=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');tmSave()}
   const plan=TM.send;try{const r=await fetch('/api/team',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(12000),body:JSON.stringify({id:TM.id,key:TM.key,op,arg,name:TM.name||live.me||'Pilot',map:S.map,side:S.side,open:!!TM.open,marks:TM.open?await tmMarks():[],state:tmState(),plan:tmLead()?plan:null})});
     if(r.status===404||r.status===405){TM.up=0;throw 0}if(!r.ok)throw 1;const d=await r.json();TM.up=1;TM.err=d.err?TERR[d.err]||'':'';TM.off=TM.off?TM.off*.8+(d.now-Date.now())*.2:d.now-Date.now();
-    if(plan===TM.send)TM.send=null;const was=TM.room?.code;TM.room=d.room;TM.mem=d.members;TM.near=d.near;if(was&&was!==d.room?.code){TM.ov={};TM.tg={};TM.slots={};TM.plan=null;TM.mine=null;TM.done=''}
+    if(plan===TM.send)TM.send=null;const was=TM.room?.code;TM.room=d.room;TM.mem=d.members;TM.near=d.near;if(was&&was!==d.room?.code){TM.ov={};TM.tg={};TM.slots={};TM.plan=null;TM.mine=null;TM.done='';TM.roleSaid=''}
     if(!d.room){TM.plan=null;TM.mine=null}else if(!tmLead()||!TM.plan)TM.plan=d.room.plan;if(TM.on!==(d.room&&!d.room.auto?1:0)){TM.on=d.room&&!d.room.auto?1:0;tmSave()}
-    if(d.room&&d.room.code!==TM.hi&&TM.mem.length>1){TM.hi=d.room.code;if(live.on)say('connected',_t(`Team mit ${TM.mem.filter(m=>m.id!==TM.id).map(m=>m.name).join(', ')}.`,`Team with ${TM.mem.filter(m=>m.id!==TM.id).map(m=>m.name).join(', ')}.`),{gap:5,id:'team'})}
+    if(d.room&&d.room.code!==TM.hi&&TM.mem.length>1){TM.hi=d.room.code;if(live.pos){live.msg={text:_t(`Team mit ${TM.mem.filter(m=>m.id!==TM.id).map(m=>m.name).join(', ')}.`,`Team with ${TM.mem.filter(m=>m.id!==TM.id).map(m=>m.name).join(', ')}.`),prio:1,t:Date.now()};teamCall('join',1,'connected')}}
+    {const l=tmLead()&&TM.mem.length>1;if(l&&TM.wasLead===0)teamCall('lead',2,'team_new');if(TM.room&&TM.mem.length>1)TM.wasLead=l?1:0}
     tmApply()}catch(e){if(TM.up!==0)TM.err=_t('Der Teamserver antwortet gerade nicht. Ich versuche es weiter.','The team server is not answering right now. Still trying.')}
   TM.b=0;TM.next=Date.now()+(TM.err&&!TM.room?15e3:TM.mem.length>1?2500:TM.room?6e3:12e3);tmBox();draw()}
 const tmActive=()=>TM.up!==0&&(TM.on||TM.room||TM.open&&live.on&&ok()&&live.map);
@@ -60,7 +61,7 @@ async function tmPlan(){if(TM.pb||!S.p||busy)return;const M=TM.mem.filter(m=>m.m
 function tmFind(q){const O=objs(),t=cfg().team,o=q.oi!=null&&q.oi<baseN()?O[q.oi]:null;if(o&&o.t!==t&&(o.p||Math.hypot(o.x-q.x,o.z-q.z)<3000))return q.oi;return O.map((o,i)=>({i,o,d:Math.hypot(o.x-q.x,o.z-q.z)})).filter(a=>a.o.t!==t&&a.d<1200).sort((a,b)=>a.d-b.d)[0]?.i??null}
 const tmSame=()=>!!TM.plan&&TM.plan.map===S.map&&TM.plan.side===S.side&&TM.plan.foe===S.foe;
 function tmApply(){const q=TM.plan?.o.find(q=>q.id===TM.id)||null;TM.mine=q;if(!q||!S.p||!tmSame())return;const k=[q.oi,q.x>>11,q.f,q.r].join();if(k===TM.done)return;
-  if(TM.done&&live.pos)say('team_new',_t(`Neuer Auftrag: ${ROLN[q.r]}.`,`New task: ${ROLN[q.r]}.`),{prio:2,gap:8,id:'tnew'});TM.done=k;if(!TM.follow)return;
+  if(live.pos&&q.r!==TM.roleSaid){TM.roleSaid=q.r;live.msg={text:_t(`Neuer Auftrag: ${ROLN[q.r]}.`,`New task: ${ROLN[q.r]}.`),prio:2,t:Date.now()};teamCall('new_'+q.r,2,'team_new')}TM.done=k;if(!TM.follow)return;
   const er=!live.on&&S.era!==TM.plan.era&&erasFor(P[S.p].br).includes(TM.plan.era)&&!tmLead();if(er)S.era=TM.plan.era;
   const i=tmFind(q);if(i==null)return;const f=q.f&&q.f!=='gun'?q.f:null;if(!er&&S.oi===i&&(S.fam===f||S.force===f||!f))return;if(S.oi!==i&&tmLead()&&q.g===0)return;S.oi=i;S.force=f;S.role=null;closeTip();refresh(S.tab==='team'||S.live)}
 /* Sekunden bis zum Ausloesen (bzw. bis zum Koeder) */
@@ -70,15 +71,15 @@ const tmWho=(q,r)=>TM.plan.o.filter(a=>a.g===q.g&&a.r===r&&a.id!==q.id).map(a=>T
 /* restlicher Weg auf der eigenen Route bis zum Ausloesepunkt, sonst Luftlinie. Ohne Route gibt es nur die Warnung "zu spaet" */
 function tmWay(q){const [mx,mz]=live.pos,b=q.r==='bait'&&q.bx!=null,air=Math.max(0,Math.hypot((b?q.bx:q.x)-mx,(b?q.bz:q.z)-mz)-(b?0:q.d||0)),r=routes[S.mode];if(b)return[air,1];if(!r||r.oi!==S.oi||r.oi!==tmFind(q))return[air,0];
   const L=[...r.inn.map(p=>[p.x,p.z]),[r.rel.x,r.rel.z]];let best=1e9,rest=0,tail=0;for(let i=L.length-2;i>=0;i--){const [ax,az]=L[i],[bx,bz]=L[i+1],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),u=len?Math.max(0,Math.min(1,((mx-ax)*dx+(mz-az)*dz)/len/len)):0,d=Math.hypot(ax+dx*u-mx,az+dz*u-mz);if(d<best){best=d;rest=d+len*(1-u)+tail}tail+=len}return best<12000?[rest,1]:[air,0]}
-function tmPace(q,left){if(!live.pos||live.mv?.v<60||left<15||q.r==='cover')return'';const [d,sure]=tmWay(q),n=d/Math.max(150,live.tas/3.6);
-  return n-left>12?_t(`Zu spät dran, etwa ${Math.round(n-left)} s. Mehr Tempo`,`Running late by about ${Math.round(n-left)} s. Speed up`):sure&&n<left-25?_t(`Etwa ${Math.round((left-n)/5)*5} s zu früh. Außerhalb der roten Zone warten`,`About ${Math.round((left-n)/5)*5} s early. Hold outside the red zone`):''}
+/* Sekunden zu spaet (>0) oder zu frueh (<0), 0 passt */
+function tmDiff(q,left){if(!live.pos||live.mv?.v<60||left<13||q.r==='cover')return 0;const [d,sure]=tmWay(q),n=d/Math.max(150,live.tas/3.6);return n-left>12?n-left:sure&&n<left-25?n-left:0}
+function tmPace(q,left){const p=tmDiff(q,left);return p>0?_t(`Zu spät dran, etwa ${Math.round(p)} s. Mehr Tempo`,`Running late by about ${Math.round(p)} s. Speed up`):p<0?_t(`Etwa ${Math.round(-p/5)*5} s zu früh. Außerhalb der roten Zone warten`,`About ${Math.round(-p/5)*5} s early. Hold outside the red zone`):''}
 function tmHud(){const q=TM.mine;if(!q||!tmSame()||!live.pos)return[];const s=tmLeft(q);if(s==null||s<-45)return[];const n=ROLN[q.r],L=[],w=q.w?`${q.n}× ${q.w}`:'';
   if(q.r==='cover')L.push([_t('Team: Decken, Jäger fernhalten','Team: cover, keep fighters away')]);
   else if(q.r==='bait')L.push([s>0?_t(`Team: Ködern in ${tmT(s)}`,`Team: bait in ${tmT(s)}`):s>-40?_t('Jetzt anlocken. Startet eine Rakete, sofort abdrehen und tief','Draw fire now. If a missile launches, turn away and get low'):_t('Ködern fertig, raus','Baiting done, get out'),s<12?'go':null]);
   else L.push([s>0?_t(`Team: ${n}, auslösen in ${tmT(s)}`,`Team: ${n}, release in ${tmT(s)}`):s>-8?_t(`JETZT auslösen${w?': '+w:''}`,`Release NOW${w?': '+w:''}`):_t('Abdrehen, tief nach Hause','Break off, go home low'),s<12?'go':null]);
   const p=tmPace(q,s);if(p)L.push([p]);return L}
-function tmCall(){const q=TM.mine,s=tmLeft(q);if(!live.pos||s==null||!tmSame()||q.r==='cover')return;const k=TM.plan.s.find(a=>a.g===q.g).at+q.r,A=TM.said;if(A.k!==k){A.k=k;A.r=s<10;A.g=s<-3}
-  if(!A.r&&s<=10){A.r=1;alertOut('team_ready',{},2)}if(!A.g&&s<=.4){A.g=1;alertOut('team_go',{},3)}}
+function tmCall(){teamGuide()}
 
 /* ---------- Karte ---------- */
 function paintTeam(){if(!TM.room)return;const nm=id=>TM.mem.find(m=>m.id===id);
