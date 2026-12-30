@@ -140,3 +140,7 @@ Die Spielkarte zeigt Fahrzeuge nur, solange sie jemand sieht. `js/seen.js` merkt
 ## Flugzeug automatisch erkennen
 
 Bei Live-Verbindung stellt die Seite das Flugzeug ein, das du gerade fliegst, auch wenn es nicht in der Garage ist. Nuke-Flugzeuge heißen im Spiel `<Muster>_<Nation>_killstreak`. `js/nukes.js` ordnet alle 65 aus dem Datamine zu, plant mit ihrer einen Atombombe (Abwurf ab 2.500 m) und legt sie nicht in die Garage. Fehlt ein Flugzeug in den Daten, steht das im Live-Reiter.
+
+## Gelände
+
+Im Auftrag lässt sich wählen, ob Routen lieber über Wasser und flaches Land führen (Voreinstellung) oder auch durch Berge. `st.ter` in `js/engine.js` gibt Bergen im Tiefflug zusätzliche Kosten. Auf allen vier Karten sinkt der Bergflug damit auf 0 bis 2 km je Route, bei etwas höherem Risiko durch SAMs.
