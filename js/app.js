@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=28';
+const VER='?v=29';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString(_t('de-DE',"en-GB"),{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -82,7 +82,7 @@ const baseN=()=>D.maps[S.map].v[cfg().variant].length;
 const compo=o=>D.comps[o.e[S.era]];
 function sys(o){for(const [u] of compo(o))for(const [k,n] of SYS)if(u.includes(k))return n;return null}
 function shortUnits(o){return compo(o).filter(([u])=>D.aa[u]?.w.length).map(([u,n])=>`${n>1?n+'× ':''}${D.aa[u].n.replace(/["„“]/g,'')}`).join(', ')}
-function oname(o){if(o.ping)return _t('Dein Punkt',"Your point");if(o.me)return`${KIND[o.k]} (${o.live?'live':_t('markiert',"marked")})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?_t('Träger ',"Carrier "):'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
+function oname(o){if(o.ping)return _t('Dein Punkt',"Your point");if(o.live&&o.k==='spaa')return`${o.n>1?o.n+'× ':''}${_t('Flugabwehr','Air defence')} (${_t('gesichtet','spotted')})`;if(o.me)return`${KIND[o.k]} (${o.live?'live':_t('markiert',"marked")})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?_t('Träger ',"Carrier "):'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
 function weaponsOf(o){const b={};for(const [u] of compo(o))for(const w of D.aa[u]?.w||[])if(!b[w.k]||b[w.k].r<w.r)b[w.k]={...w,n:D.aa[u].n.replace(/["„“]/g,'')};return Object.values(b).sort((a,c)=>c.r-a.r)}
 function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:p.lo?1:0,cv:p.cv?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
 function band(o){const b=[];for(const [u] of compo(o)){const a=D.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
@@ -327,8 +327,9 @@ function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o)
   if(o.k==='ship'&&!mine)k.push(el('p',{class:'mu'},_t('Schiffe schießen auf dich und auf deine Munition. Nicht auf das Schiff zufliegen: Quer dazu, 90°, trifft es kaum.',"Ships shoot at you and at your munitions. Do not fly towards the ship: at 90° across, it hardly ever hits.")));
   if(!mine&&o.k!=='ship')k.push(el('p',{class:'mu'},why(o)[0].toUpperCase()+why(o).slice(1)+'.'));
   if(mine&&o.c==='aircraftcarrier')k.push(el('p',{class:'mu'},P[S.p].cv?_t('Startplatz und Landebahn für dein Flugzeug. Er fährt seine Route ab.',"Spawn and runway for your aircraft. It sails along its route."):_t('Startplatz nur für trägerfähige Flugzeuge, deins gehört nicht dazu.',"Spawn for carrier aircraft only, yours is not one.")));
+  if(o.live&&o.k==='spaa')k.push(...seenTip(o));
   if(open){const row=el('div',{class:'row'});if(!mine&&(roleOf(o.k)!=='sea'||PREF.sea.some(f=>lo(f+'_sea'))))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>target(i)}},_t('Route hierhin',"Route here")));
-    if(o.live);else if(o.me)row.append(el('button',{class:'btn',type:'button',on:{click:()=>delSpot(i)}},_t('Löschen',"Delete")));
+    if(o.live){if(o.k==='spaa')row.append(...seenBtns(o))}else if(o.me)row.append(el('button',{class:'btn',type:'button',on:{click:()=>delSpot(i)}},_t('Löschen',"Delete")));
     else if(!mine||['airfield','main'].includes(o.k))row.append(el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},S.dead.includes(i)?_t('Steht wieder',"Back up"):_t('Ist zerstört',"Is destroyed")));
     if(mine&&(['airfield','main'].includes(o.k)||o.c==='aircraftcarrier'&&P[S.p].cv))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{const on=S.spawn!==i;S.spawn=on?i:null;closeTip();if(on)advise(i);else{adv=null;refresh()}}}},S.spawn===i?_t('Startfeld automatisch wählen',"Choose start field automatically"):_t('Ich starte hier',"I start here")));
     if(row.children.length)k.push(row)}return k}
