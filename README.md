@@ -154,3 +154,9 @@ Im Auftrag lässt sich wählen, ob Routen lieber über Wasser und flaches Land f
 ## Eigener Punkt aus dem Spiel
 
 Liegt der Punkt höchstens 500 m neben einem bekannten Gegnerziel, wird dieses Ziel angegriffen und die Route endet in Waffenreichweite. Sonst führt sie genau über den Punkt.
+
+## Strecke nochmal, Rückweg egal, Atombombe (`js/again.js`)
+
+- **Rückweg:** Im Auftrag lässt sich einstellen, dass der Heimflug nicht mitzählt (`st.eg = 0`). Risiko, Zielliste und Startfeld gelten dann nur bis zum Abwurf.
+- **Strecke nochmal:** Während Live läuft, wird der wirklich geflogene Weg des laufenden Einsatzes gemerkt (nur im Arbeitsspeicher). Nach Tod oder Landung sucht `again` im Rechner Ziele bis 15 km neben dem Weg, die höchstens etwa so gefährlich sind wie das letzte. Der neue Einsatz startet von einem anderen Feld, weil das benutzte eine Weile gesperrt ist, und führt auf den bekannten Weg. Mit Atombombe ist jedes Feld erlaubt.
+- **Atombombe:** `nukes` vergleicht Flugfelder, SAM-Gruppen und Konvois ab vier Fahrzeugen, samt bestem Startfeld und Anteil über Wasser. Schnelle Jets kommen tief an und ziehen gut 6 km vorher hoch, Bomber unter 800 km/h steigen früher. Der Umkreis von 3 km für Nebenziele ist angenommen, die Spieldaten nennen keinen Wirkradius.
