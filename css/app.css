@@ -300,3 +300,5 @@ button,select,summary{touch-action:manipulation}button:active{transform:translat
 .hear li b,.hear li .mu{display:block}.hear li b{font-weight:600}.hear .pl{color:var(--am);font-size:12px;line-height:22px}
 
 #ovbtn{white-space:nowrap;width:auto}#ovbtn[aria-pressed=true]{border-color:var(--am)}@media(max-width:900px){#ovbtn{display:none}}#ovnote{margin:10px 16px 0}
+
+.whl{margin:8px 0;padding-left:20px;display:grid;gap:6px}
