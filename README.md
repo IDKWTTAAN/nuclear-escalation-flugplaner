@@ -133,6 +133,6 @@ Die Spielkarte zeigt Fahrzeuge nur, solange sie jemand sieht. `js/seen.js` merkt
 
 ## Karte über dem Spiel
 
-`js/overlay.js` öffnet über „Karte im Spiel“ ein kleines Fenster, das Chrome und Edge (ab 116) immer im Vordergrund halten (Document Picture-in-Picture). Es zeigt Position, Route, Zonen und die Hinweise. Am Spiel wird nichts verändert. War Thunder muss dafür randlos im Fenster laufen, im echten Vollbild verdeckt es andere Fenster.
+`js/overlay.js` öffnet über „Karte im Spiel“ ein kleines Fenster, das Chrome und Edge (ab 116) immer im Vordergrund halten (Document Picture-in-Picture). Es zeigt Position, Route und Zonen, bewusst ohne Textanzeige. Am Spiel wird nichts verändert. War Thunder muss dafür randlos im Fenster laufen, im echten Vollbild verdeckt es andere Fenster.
 
 `js/listen.js` enthält die Hörproben aller Ansagen und Töne mit Erklärung.
