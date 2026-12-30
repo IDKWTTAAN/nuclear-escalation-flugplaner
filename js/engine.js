@@ -102,12 +102,13 @@ class Engine{
     if(st.avoid){const F=this.field({...st,avoid:null}),m=F.m,tot=F.tot.map(q=>q.slice()),s=m.def.half*.075,R=Math.ceil(2*s/m.cell);
       for(const p of st.avoid){const ci=Math.floor((p[0]+m.def.half)/m.cell),cj=Math.floor((p[1]+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-p[0])**2+((j+.5)*m.cell-m.def.half-p[1])**2;if(d2<s*s*4){const v=.05*Math.exp(-d2/(2*s*s));for(let l=0;l<3;l++)tot[l][j*N+i]+=v}}}
       return{...F,tot,nets:null}}
-    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.learn,st.dead,st.P,st.mv,st.fl]);
+    const key=JSON.stringify([st.spots,st.map,st.variant,st.team,st.era,st.phase,st.kills,st.learn,st.dead,st.P,st.mv,st.fl,st.ter]);
     if(this.fk===key)return this.fv;
     const m=this.maps[st.map],P=st.P,T=this.threats(st),F=this.fighters(st),{sam:sam0,qa,qb,net}=this.samField(st,m,P,T),sam=this.flown(st,m,this.learn(st,m,sam0),F),tot=[0,1,2].map(()=>new Float32Array(N*N));this.net=net;
-    const fa=P.a2a?.8:1;
+    /* ter: Wasser und flaches Land bevorzugen. Berge kosten extra, weil man sie im Tiefflug kaum sauber fliegen kann */
+    const fa=P.a2a?.8:1,ter=st.ter||0;
     for(let c=0;c<N*N;c++){const rg=Math.min(1,m.r[c]/900);
-      tot[0][c]=sam[0][c]+F.f[c]*.05*fa+(m.wa[c]?0:.004+.03*rg);
+      tot[0][c]=sam[0][c]+F.f[c]*.05*fa+(m.wa[c]?0:.004+.03*rg+(ter?.006*ter+.07*ter*Math.max(0,rg-.12):0));
       tot[1][c]=sam[1][c]+F.f[c]*.11*fa;
       tot[2][c]=sam[2][c]+F.f[c]*.10*fa}
     this.fk=key;return this.fv={T,F,sam,tot,m,qa,qb};
