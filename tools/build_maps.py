@@ -84,6 +84,9 @@ for u,v in specs.items():
             (sb if k=='search' else tb).update(z for z in bd if isinstance(z,int) and z>0)
     # i: Abfangen anfliegender Munition [Art, Reichweite, Schutzradius um die Einheit]
     aa[u.lower()]=dict(n=(names.get(u.lower()+'_1') or names.get(u.lower()+'_0') or u).replace('\u200b',''),t=v['unit_type'],w=list(best.values()),tb=sorted(tb),sb=sorted(sb),i=list(bi.values()))
+# rb: Reichweite des Feuerleitradars auf 1 m2 in km, range / rcs^0.25 aus gamedata/sensors (KI-Fassung). Alle anderen: 100 km bei 4 m2 = 70.7
+for k,v in {'it_samp_t_launcher':45.6,'jp_type_03_chusam_launcher':38,'cn_hq_11':34.2,'il_spyder_aio':22.2,'ussr_ai_sam_launcher_9a310':42.4,'ussr_ai_sam_launcher_9a310m1':42.4,'ussr_buk_m3_launcher':58.9,'us_aircraftcarrier_gerald_ford_ai':56.2}.items():
+    if k in aa: aa[k]['rb']=v
 if '--nur-aa' in sys.argv: # nur die Luftabwehr neu bauen, Karten bleiben
     f=OUT+'/data/maps.json';J=json.load(open(f))
     for k in J['aa']:

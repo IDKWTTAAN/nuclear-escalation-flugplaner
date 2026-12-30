@@ -149,7 +149,9 @@ Im Auftrag lässt sich wählen, ob Routen lieber über Wasser und flaches Land f
 
 - `js/hangar.js`: Halle, Kamera, Schilder. Die Schilder stehen fest vor jedem Flugzeug; alle Ständer sind ein einziger Zeichenaufruf.
 - `js/finish.js`: gemeinsamer Lack für alle Modelle (Blechstöße, Nieten, Schlieren, Glanz). Ein Muster von 512 × 512 wird im Browser gezeichnet, es wird nichts zusätzlich geladen.
-- Schärfe beim Bewegen: Zuerst werden die Modelle im Hintergrund vereinfacht, erst danach sinkt die Auflösung, nie unter 74 %. Läuft es wieder flüssig, geht sie zurück auf voll.
+- Schärfe beim Bewegen: Zuerst werden die Modelle im Hintergrund vereinfacht, erst danach sinkt die Auflösung, im Normalfall nie unter 74 %, nur auf sehr langsamen Karten bis 62 %. Die nötige Stufe wird gemerkt (`nefp-hq`). Läuft es wieder flüssig, geht sie zurück auf voll.
+- Beim Verlassen der Garage wird nach 40 s alles freigegeben, im Gefecht sofort. Läuft gerade ein Gefecht, zeichnet die Halle höchstens 30 Bilder je Sekunde.
+- `tools/models/fern.mjs` baut die Fernstufen der Modelle und vergleicht sie mit dem vollen Modell (Tiefenbild aus fünf Richtungen, höchstens 1,2 % Abweichung).
 
 ## Eigener Punkt aus dem Spiel
 
@@ -177,3 +179,14 @@ Liegt der Punkt höchstens 500 m neben einem bekannten Gegnerziel, wird dieses Z
 - **Speichern und teilen:** Gespeichert wird nur im Browser (`nefp-saved`). Der Link (`#r=`) enthält Flugzeug, Waffe, Karte und Wegpunkte, sonst nichts. Fremde Links prüft `svOk`.
 
 Die Zusatzrechnungen laufen im zweiten Worker aus `js/team.js`.
+
+## Radar, Stealth und Meldungen (`js/rwr.js`)
+
+- **Stealth:** `st` in `planes.json` sind die Faktoren vorn, Seite, hinten aus dem Flugmodell. `rb` in `maps.json` ist die Radarreichweite auf 1 m². Daraus folgt über die vierte Wurzel, ab wo ein Radar aufschaltet (`low` im Rechner). Innerhalb davon gibt es keinen Vorteil. Die Grundfläche von 5 m² und 35 % Zuschlag sind geschätzt.
+- **Meldungen:** Tasten „Gepingt“ und „Gelockt“ unter Live und im Kartenfenster, Fragen nach dem Flug, dazu Abschüsse durch Radar-SAMs von selbst. Gespeichert unter `nefp-locks`. `rcFit` passt daraus die Entfernung je Stealth-Baureihe an. Gelockte Stellen zählen für Routen und Zonen ab der damaligen Flugebene.
+- Das Spiel gibt sein Radarwarngerät über `localhost:8111` nach heutigem Stand nicht aus, darum die Tasten. Der Fehlerbericht listet die Namen aller Instrumente auf.
+
+## Speicher und Rechenzeit
+
+- Höchstens zwei Karten im Speicher, Sichtlinien höchstens 64 MB je Rechner, der zweite Rechner endet nach drei Minuten ohne Arbeit.
+- Die große Karte wird nur gezeichnet, wenn sie zu sehen ist.

@@ -33,8 +33,10 @@ function tmTick(){if(!D||!S.map)return;const m=live.on&&live.key?live.key+(live.
   if(tmActive()&&Date.now()>=TM.next&&!TM.b)tmSync();if(tmLead()&&TM.mem.length>1)tmPlan();tmCall()}
 
 /* ---------- Commander: Rollen und Zeiten ---------- */
-let tw=null;function tmWorker(){if(tw)return tw;const w=new Worker('js/engine.js'+VER),q={};let n=0;w.onmessage=e=>{const a=q[e.data.id];delete q[e.data.id];e.data.err?a[1](new Error(e.data.err)):a[0](e.data.r)};
-  const go=(op,a)=>new Promise((r,j)=>{const id=++n;q[id]=[r,j];w.postMessage({op,id_:id,...a})});tw={maps:{},go,init:go('init',{data:{maps:D.maps,eras:D.eras,comps:D.comps,aa:D.aa}})};return tw}
+/* Zweiter Rechenkern nur, solange er gebraucht wird: nach drei Minuten ohne Arbeit wird er beendet und gibt rund 100 MB frei */
+let tw=null,twT=0;const tmDrop=id=>{if(tw?.maps[id]){delete tw.maps[id];tw.go('drop',{id})}},twEnd=()=>{if(!tw)return;if(tw.n){twT=setTimeout(twEnd,6e4);return}tw.w.terminate();tw=null};
+function tmWorker(){clearTimeout(twT);twT=setTimeout(twEnd,18e4);if(tw)return tw;const w=new Worker('js/engine.js'+VER),q={};let n=0;w.onmessage=e=>{const a=q[e.data.id];delete q[e.data.id];tw.n--;e.data.err?a[1](new Error(e.data.err)):a[0](e.data.r)};
+  const go=(op,a)=>new Promise((r,j)=>{const id=++n;q[id]=[r,j];tw.n++;w.postMessage({op,id_:id,...a},op==='map'?[a.rgba.buffer]:[])});tw={maps:{},go,w,n:0};tw.init=go('init',{data:{maps:D.maps,eras:D.eras,comps:D.comps,aa:D.aa}});return tw}
 async function tmEngine(id){const w=tmWorker();await w.init;await(w.maps[id]||=(async()=>{const h=await loadImg(`data/h_${id}.webp${VER}`),x=el('canvas',{width:2048,height:2048}).getContext('2d',{willReadFrequently:true});x.drawImage(h,0,0);await w.go('map',{id,rgba:x.getImageData(0,0,2048,2048).data})})());return w}
 const tmFoe=i=>i!=null&&objs()[i]&&objs()[i].t!==cfg().team&&!S.dead.includes(i);
 async function tmPlan(){if(TM.pb||!S.p||busy)return;const M=TM.mem.filter(m=>m.map===S.map&&m.side===S.side&&m.age<30&&P[m.state?.u]?.lo_);if(M.length<2)return;

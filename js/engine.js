@@ -4,9 +4,11 @@
 const HN=2048, N=220, DIRS=[[1,0,1],[0,1,1],[-1,0,1],[0,-1,1],[1,1,1.4142],[1,-1,1.4142],[-1,1,1.4142],[-1,-1,1.4142],[2,1,2.236],[1,2,2.236],[-2,1,2.236],[-1,2,2.236],[2,-1,2.236],[1,-2,2.236],[-2,-1,2.236],[-1,-2,2.236]];
 const LAND=28, SEA=15, STEP=160, AZ=1080;
 class Engine{
-  constructor(){this.maps={};this.cache={}}
+  constructor(){this.maps={};this.cache={};this.cb=0}
+  /* Karte wieder freigeben, die gerade niemand braucht */
+  drop(id){delete this.maps[id];this.cache={};this.cb=0;if(this.fv&&this.fv.m.def.id===id){this.fk=null;this.fv=null;this.wish=null;this.zk=null;this.zv=null}}
   setMap(id,def,rgba){ // rgba: Hoehenraster als RGBA-Bytes
-    const h=new Float32Array(HN*HN),w=new Uint8Array(HN*HN);
+    const h=new Uint16Array(HN*HN),w=new Uint8Array(HN*HN);for(const k in this.cache)if(k.startsWith(id+'|'))delete this.cache[k];
     /* Zeile 0 der Rasterdatei ist Norden, im Rechner ist Zeile 0 Sueden (z waechst nach Norden) */
     for(let y=0;y<HN;y++)for(let x=0;x<HN;x++){const i=y*HN+x,q=((HN-1-y)*HN+x)*4;h[i]=rgba[q]*256+rgba[q+1];w[i]=rgba[q+2]>127?1:0}
     this.maps[id]={def,h,w};
@@ -25,7 +27,8 @@ class Engine{
     const n=Math.ceil(r/STEP),t=new Int16Array(AZ*n),h0=this.H(m,x,z)+12;
     for(let a=0;a<AZ;a++){const q=a/AZ*2*Math.PI,dx=Math.sin(q)*STEP,dz=Math.cos(q)*STEP;let s=-9;
       for(let k=1;k<=n;k++){t[a*n+k-1]=Math.max(-32000,Math.min(32000,h0+s*k*STEP));const v=(this.H(m,x+dx*k,z+dz*k)-h0)/(k*STEP);if(v>s)s=v}}
-    if(++this.cn>420){this.cache={};this.cn=0}
+    /* Sichtlinien duerfen hoechstens 64 MB belegen */
+    this.cb+=t.byteLength;if(this.cb>64e6){this.cache={};this.cb=t.byteLength}
     return this.cache[key]={x,z,n,t,h0};
   }
   see(p,x,z,alt){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),k=Math.min(p.n-1,Math.floor(d/STEP));let a=Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*AZ)%AZ;return alt>=p.t[a*p.n+k]}
@@ -52,12 +55,15 @@ class Engine{
     let v={sarh:.075,arh:.085,saclos:.13,ir:.11,gun:.13}[t.k]*n;
     if(t.k==='saclos'&&l===0)v*=.75;
     if(t.k==='saclos')v*=Math.min(1.25,Math.max(.4,(t.g||15)/25));
-    if(t.k==='sarh'||t.k==='arh'){ if(l===0)v*=t.o.k==='ship'?.95:big?.12:.18; if(P.chaff)v*=.8; if(!P.rwr)v*=1.2; if(P.lo)v*=.45 }
+    if(t.k==='sarh'||t.k==='arh'){ if(l===0)v*=t.o.k==='ship'?.95:big?.12:.18; if(P.chaff)v*=.8; if(!P.rwr)v*=1.2; }
     if(t.k==='ir'){v*=P.flare?.5:1.1; if(P.maw)v*=.75}
     if(t.k==='saclos'&&P.maw)v*=.88;
     v*=Math.min(1.35,Math.max(.7,1100/P.v0));
     return v;
   }
+  /* Stealth verkuerzt die Entfernung, ab der ein Radar aufschaltet, mehr nicht. P.lo: Faktoren von der Seite und von hinten auf die Radarreichweite.
+     Innerhalb der Reichweite von der Seite kein Vorteil, bis zur Reichweite von hinten sinkt die Gefahr, dahinter bleibt ein kleiner Rest */
+  low(t,P,d){if(!P.lo||t.k!=='sarh'&&t.k!=='arh')return 1;const b=(this.data.aa[t.u]?.rb||70.7)*1e3,s=b*P.lo[0],r=b*P.lo[1];return d<=s?1:d<r?1-.7*(d-s)/(r-s):.3}
   reach(t,l){ // effektive Reichweite gegen tief fliegende Ziele ist bei Weitbereich-SAMs kleiner
     return l===0&&t.r>40000?40000:t.r}
   fighters(st){ // Schaetzmodell fuer die typischen Wege der Gegnerflieger
@@ -94,7 +100,7 @@ class Engine{
           const a=this.alt(m,l,c),da=a-pol.h0,d3=Math.sqrt(d2+da*da);if(d3>R3||d3<near)continue;const d=Math.sqrt(d2);
           if(az<0||low||!hi){az=(Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*AZ))%AZ;hi=low?0:1}
           let vis=1;if(a<pt[az*pn+Math.min(pn-1,Math.floor(d/STEP))]){if(arh&&this.net[l][c])vis=.45;else continue}
-          const q=d3/R3,v=vis*la[y]*(q<.6?1:1-(q-.6)*1.75),sx=-dx/(d||1),sz=-dz/(d||1);
+          const q=d3/R3,v=vis*la[y]*(q<.6?1:1-(q-.6)*1.75)*(P.lo?this.low(t,P,d3):1),sx=-dx/(d||1),sz=-dz/(d||1);
           if(many){const e=y*NN+c;if(bv[e]<v){bv[e]=v;bx[e]=sx;bz[e]=sz}}else cb(c,l,v,sx,sz)}}}
     if(many)for(let e=0;e<bv.length;e++)if(bv[e])cb(e%NN,layers[(e/NN)|0],bv[e],bx[e],bz[e]);
   }
@@ -124,7 +130,7 @@ class Engine{
   }
   /* Stellen, an denen es schon einmal schiefging: wie eine Stellung mit gut 5 km Wirkung, in jeder Hoehe */
   learn(st,m,sam){if(!st.learn?.length)return sam;const o=sam.map(a=>a.slice()),s=4500,R=Math.ceil(2.6*s/m.cell);
-    for(const [x,z,w] of st.learn){const ci=Math.floor((x+m.def.half)/m.cell),cj=Math.floor((z+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-x)**2+((j+.5)*m.cell-m.def.half-z)**2,v=.17*w*Math.exp(-d2/(2*s*s));if(v>.002)for(let l=0;l<3;l++)o[l][j*N+i]+=v}}
+    /* vierter Wert: erst ab dieser Flugebene */for(const [x,z,w,lv=0] of st.learn){const ci=Math.floor((x+m.def.half)/m.cell),cj=Math.floor((z+m.def.half)/m.cell);for(let j=Math.max(0,cj-R);j<=Math.min(N-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(N-1,ci+R);i++){const d2=((i+.5)*m.cell-m.def.half-x)**2+((j+.5)*m.cell-m.def.half-z)**2,v=.17*w*Math.exp(-d2/(2*s*s));if(v>.002)for(let l=lv;l<3;l++)o[l][j*N+i]+=v}}
     return o}
   /* Erfahrung aus allen gezaehlten Fluegen (flights.js, 48x48 Felder). Drei Dinge:
      Wege der Gegner ersetzen die Schaetzung, je mehr es davon gibt. Wo mehr verloren gehen als im Schnitt der Karte, steigt die Gefahr.
@@ -365,7 +371,7 @@ class Engine{
       const la=a.l,l=b.l,n=Math.max(2,Math.ceil(d/400)),seen={},hid={},ux=(b.x-a.x)/d,uz=(b.z-a.z)/d,ca=ux*ux-uz*uz,cb=2*ux*uz;let nt=0,sea=0,val=0,rs=0,rf=0,mxg=-1e9;
       for(let k=0;k<=n;k++){const f=k/n,x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f,c=this.cellOf(m,x,z),g=this.H(m,x,z);mxg=Math.max(mxg,g);
         const lw=m.wa[c]?SEA:LAND;if(m.wa[c])sea++;{const n5=[c,c-3,c+3,c-3*N,c+3*N].filter(q=>q>=0&&q<N*N);val+=n5.reduce((q,e)=>q+m.g[e],0)/n5.length-m.g0[c]}if((f<.5?la:b.l)===0&&this.net[0][c])nt++;const HL=q=>q===0?g+lw:Math.max(g+lw,this.alt(m,q,c)),l=f<.5?la:b.l,al=HL(la)+(HL(b.l)-HL(la))*f;let lock=0;
-        T.forEach((t,ti)=>t.pts.forEach((p,pi)=>{const dd=Math.hypot(x-p[0],z-p[1],al-pol[ti][pi].h0);if(dd>this.reach(t,l)||dd<t.min*.8)return;const v=this.see(pol[ti][pi],x,z,al),B=v?seen:hid;if(!B[ti]||B[ti]>dd)B[ti]=dd;if(v)lock=Math.max(lock,t.k==='sarh'||t.k==='arh'?(l===0?1:3):t.k==='gun'?1:2)}));
+        T.forEach((t,ti)=>t.pts.forEach((p,pi)=>{const dd=Math.hypot(x-p[0],z-p[1],al-pol[ti][pi].h0);if(dd>this.reach(t,l)||dd<t.min*.8)return;const v=this.see(pol[ti][pi],x,z,al),B=v?seen:hid;if(!B[ti]||B[ti]>dd)B[ti]=dd;if(v&&this.low(t,st.P,dd)>.4)lock=Math.max(lock,t.k==='sarh'||t.k==='arh'?(l===0?1:3):t.k==='gun'?1:2)}));
         rs+=(F.sam[l][c]+F.qa[l][c]*ca+F.qb[l][c]*cb)/(n+1)*d/1000;rf+=F.F.f[c]*(l?.105:.05)/(n+1)*d/1000;
         prof.push([Math.round(dist+d*f),Math.round(g),Math.round(al),lock,ph,+F.F.f[c].toFixed(2)])}
       dist+=d;risk+=rs+rf;sr+=rs;fr+=rf;
@@ -454,7 +460,7 @@ class Engine{
   probe(st,x,z){
     const Z=this.zones(st),F=this.fv,m=F.m,c=this.cellOf(m,x,z),gh=this.H(m,x,z),l0=gh+(m.wa[c]?SEA:LAND),by={};
     for(const t of F.T){let v=0,dd=1e9,sd=0,q0=null;const nt=t.k==='arh'&&t.r>=28000&&this.net[0][c];for(const p of t.pts){const pol=this.polar(m,p[0],p[1],t.r),d=Math.hypot(x-p[0],z-p[1]);if(d<t.r&&d<dd){dd=d;q0=p;if(d>=t.min*.8&&this.see(pol,x,z,l0))sd=1;else if(d>=t.min*.8&&nt&&!sd)sd=.45}}
-      if(q0){const q=dd/t.r;v=sd&&dd<this.reach(t,0)?sd*this.lam(t,0,st.P)*(q<.6?1:1-(q-.6)*1.75):0;const b=by[t.oi]||={oi:t.oi,v:0,d:Math.round(dd),k:t.k};b.v+=v;if(sd===.45)b.net=1}}
+      if(q0){const q=dd/t.r;v=sd&&dd<this.reach(t,0)?sd*this.lam(t,0,st.P)*(q<.6?1:1-(q-.6)*1.75)*this.low(t,st.P,dd):0;const b=by[t.oi]||={oi:t.oi,v:0,d:Math.round(dd),k:t.k};b.v+=v;if(sd===.45)b.net=1}}
     const w=Object.values(by).sort((a,b)=>b.v-a.v||a.d-b.d);
     const here=w.reduce((a,b)=>a+b.v,0);
     return{here:Engine.cls(here),dip:Math.round(gh-m.g0[c]),ld:Math.round(Math.hypot(m.lx[c]-x,m.lz[c]-z)),lh:Math.round((Math.atan2(m.lx[c]-x,m.lz[c]-z)*180/Math.PI+360)%360),cls:Z.cls[c],own:Engine.cls(F.sam[0][c]),top:Math.round(Z.top[c]),wa:m.wa[c],air:F.F.f[c],by:w.filter(q=>q.v>.004).slice(0,4),hid:w.filter(q=>q.v<=.004).length};
@@ -464,8 +470,8 @@ class Engine{
     return p.map(([x,z,H,G])=>{if(Math.abs(x)>h||Math.abs(z)>h)return{l:0,out:1,v:0};const gh=Math.max(0,this.H(m,x,z)),alt=H==null?gh+Math.max(3,G):Math.max(H,gh+3),agl=alt-gh,l=agl<350?0:alt<6500?1:2,c=this.cellOf(m,x,z);let v=0,b=null,bv=0,top=1e5;
       for(const t of F.T){let sd=0,dd=1e9,mt=1e5;const net=t.k==='arh'&&t.r>=28000&&this.net[l][c];
         for(const q of t.pts){const d=Math.hypot(x-q[0],z-q[1]);if(d>=t.r)continue;if(d<dd)dd=d;if(d<t.min*.8)continue;const pol=this.polar(m,q[0],q[1],t.r),k=Math.min(pol.n-1,Math.floor(d/STEP)),az=Math.round((Math.atan2(x-q[0],z-q[1])/(2*Math.PI)+1)*AZ)%AZ,lim=pol.t[az*pol.n+k];if(t.k!=='gun'&&d<this.reach(t,0))mt=Math.min(mt,lim-gh);if(alt>=lim)sd=1;else if(net&&!sd)sd=.45}
-        if(dd>1e8)continue;top=Math.min(top,mt);if(!sd||dd>=this.reach(t,l))continue;const q=dd/t.r,w=sd*this.lam(t,l,st.P)*(q<.6?1:1-(q-.6)*1.75);v+=w;if(w>bv){bv=w;b=[t.oi,Math.round(dd),t.k]}}
-      let le=0;for(const[lx,lz,lw]of st.learn||[]){const e=.17*lw*Math.exp(-((x-lx)**2+(z-lz)**2)/(2*4500**2));v+=e;if(e>.07)le=1}
+        if(dd>1e8)continue;top=Math.min(top,mt);if(!sd||dd>=this.reach(t,l))continue;const q=dd/t.r,w=sd*this.lam(t,l,st.P)*(q<.6?1:1-(q-.6)*1.75)*this.low(t,st.P,dd);v+=w;if(w>bv){bv=w;b=[t.oi,Math.round(dd),t.k]}}
+      let le=0;for(const[lx,lz,lw,lv=0]of st.learn||[]){if(l<lv)continue;const e=.17*lw*Math.exp(-((x-lx)**2+(z-lz)**2)/(2*4500**2));v+=e;if(e>.07)le=1}
       return{l:Engine.cls(v),v,b,le,agl:Math.round(agl),gh:Math.round(gh),top:Math.round(top),wa:m.wa[c],out:x<A[0]||x>A[2]||z<A[1]||z>A[3]?1:0}})}
   heat(st,l){const F=this.field(st);return{sam:F.sam[l].slice(),air:F.F.f.slice(),lines:F.F.lines,fw:F.F.w||0,n:N}}
 }
@@ -473,6 +479,7 @@ if(typeof module!=='undefined')module.exports={Engine,N,HN};
 else{const E=new Engine();onmessage=e=>{const q=e.data;let r;try{
   if(q.op==='init'){E.data=q.data;for(const k in E.data.maps)E.data.maps[k].id=k;r=1}
   if(q.op==='map'){E.setMap(q.id,E.data.maps[q.id],q.rgba);r=1}
+  if(q.op==='drop'){E.drop(q.id);r=1}
   if(q.op==='flights'){E.FL={id:q.id,g:q.g};if(!q.id_)return;r=1}
   if(q.op==='rank')r=E.rank(q.st,q.roles);
   if(q.op==='plan')r=E.plan(q.st,q.oi,q.roles,q.force);

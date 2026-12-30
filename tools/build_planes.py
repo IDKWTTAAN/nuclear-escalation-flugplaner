@@ -325,7 +325,7 @@ def plane(u,sh):
         if rwr: d['rw']=sorted(bands)
         if maw or any('_maw' in str(q) for q in [json.dumps(f.get('commonWeapons') or {})]): d['maw']=1
         rcs=find(f,'radarCrossSectionAspectMultFront')
-        if rcs is not None and rcs<.2: d['lo']=1
+        if rcs is not None and rcs<.2: d['lo']=1; d['st']=[rcs,find(f,'radarCrossSectionAspectMultSide'),find(f,'radarCrossSectionAspectMultRear')]
         lo={}
         global STYLE
         STYLE=''

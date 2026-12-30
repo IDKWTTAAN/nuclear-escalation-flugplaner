@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=43';
+const VER='?v=44';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString(_t('de-DE',"en-GB"),{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -23,11 +23,14 @@ const save=()=>{try{localStorage.setItem('nefp',JSON.stringify({nation:S.nation,
 const wk=new Worker('js/engine.js'+VER),wait={};let wid=0;
 wk.onmessage=e=>{const w=wait[e.data.id];delete wait[e.data.id];e.data.err?w[1](new Error(e.data.err)):w[0](e.data.r)};
 wk.onerror=e=>note(_t('Der Routenrechner konnte nicht starten: ',"The route calculator could not start: ")+e.message);
-const ask=(op,a={})=>new Promise((r,j)=>{const id=++wid;wait[id]=[r,j];wk.postMessage({op,id_:id,...a})});
+const ask=(op,a={})=>new Promise((r,j)=>{const id=++wid;wait[id]=[r,j];wk.postMessage({op,id_:id,...a},op==='map'?[a.rgba.buffer]:[])});
 const loaded={},imgs={};
 function loadImg(src){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error(_t('Bild fehlt: ',"Missing image: ")+src));i.src=src})}
-async function needMap(id){return loaded[id]||=(async()=>{const [h,i]=await Promise.all([loadImg(`data/h_${id}.webp${VER}`),loadImg(`img/maps/${id}.webp`)]);imgs[id]=i;
-  const c=el('canvas',{width:2048,height:2048}),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(h,0,0);await ask('map',{id,rgba:x.getImageData(0,0,2048,2048).data})})()}
+/* Hoechstens zwei Karten im Speicher: die aktuelle und die davor. Jede kostet mit Bild und Hoehen rund 60 MB */
+const mapUse=[];function mapTrim(id){const i=mapUse.indexOf(id);if(i>=0)mapUse.splice(i,1);mapUse.unshift(id);while(mapUse.length>2){const k=mapUse.pop();delete loaded[k];delete imgs[k];ask('drop',{id:k});tmDrop(k)}}
+async function needMap(id){mapTrim(id);return loaded[id]||=(async()=>{const [h,i]=await Promise.all([loadImg(`data/h_${id}.webp${VER}`),loadImg(`img/maps/${id}.webp`)]);imgs[id]=i;
+  const c=el('canvas',{width:2048,height:2048}),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(h,0,0);const q=x.getImageData(0,0,2048,2048).data;c.width=c.height=0;await ask('map',{id,rgba:q})})()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.view==='plan'&&S.p)draw()});
 function note(t){$('#busy').hidden=false;$('#busy').textContent=t}
 
 /* ---------- Forschungsbaum ---------- */
@@ -63,7 +66,7 @@ let hi=0;function search(){const q=norm($('#q').value),h=$('#hits');if(!q){h.hid
 $('#q').addEventListener('input',search);
 $('#q').addEventListener('keydown',e=>{const b=$$('#hits button');if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();b[hi]?.classList.remove('on');hi=Math.max(0,Math.min(b.length-1,hi+(e.key==='ArrowDown'?1:-1)));b[hi]?.classList.add('on');b[hi]?.scrollIntoView({block:'nearest'})}if(e.key==='Enter')b[hi]?.click()});
 $('#showEvent').addEventListener('change',drawTree);
-function show(v){S.view=v;updateGarageCount();for(const k of['tree','plan','garage','rank'])$('#'+k).hidden=v!==k;$$('#steps button').forEach(b=>{b.toggleAttribute('aria-current',b.dataset.view===v);if(b.dataset.view==='plan')b.disabled=!S.p});if(v==='tree')drawTree();if(v==='garage')drawGarage();if(v==='rank')drawRank();save();if(v==='plan'){resize();if(S.p&&!busy&&!routes.length)refresh()}}
+function show(v){S.view=v;HG.idle(v);updateGarageCount();for(const k of['tree','plan','garage','rank'])$('#'+k).hidden=v!==k;$$('#steps button').forEach(b=>{b.toggleAttribute('aria-current',b.dataset.view===v);if(b.dataset.view==='plan')b.disabled=!S.p});if(v==='tree')drawTree();if(v==='garage')drawGarage();if(v==='rank')drawRank();save();if(v==='plan'){resize();if(S.p&&!busy&&!routes.length)refresh()}}
 $$('#steps button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));$('#toTree').addEventListener('click',()=>show('tree'));
 $$('#mtabs button').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.p)}));
 function tab(p){$('#plan').dataset.p=p;$$('#mtabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));if(p==='map')resize()}
@@ -84,7 +87,7 @@ function sys(o){for(const [u] of compo(o))for(const [k,n] of SYS)if(u.includes(k
 function shortUnits(o){return compo(o).filter(([u])=>D.aa[u]?.w.length).map(([u,n])=>`${n>1?n+'× ':''}${D.aa[u].n.replace(/["„“]/g,'')}`).join(', ')}
 function oname(o){if(o.ping)return _t('Dein Punkt',"Your point");if(o.live&&o.k==='spaa')return`${o.n>1?o.n+'× ':''}${_t('Flugabwehr','Air defence')} (${_t('gesichtet','spotted')})`;if(o.me)return`${KIND[o.k]} (${o.live?'live':_t('markiert',"marked")})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?_t('Träger ',"Carrier "):'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
 function weaponsOf(o){const b={};for(const [u] of compo(o))for(const w of D.aa[u]?.w||[])if(!b[w.k]||b[w.k].r<w.r)b[w.k]={...w,n:D.aa[u].n.replace(/["„“]/g,'')};return Object.values(b).sort((a,c)=>c.r-a.r)}
-function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:p.lo?1:0,cv:p.cv?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
+function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:rcLo(S.p),cv:p.cv?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
 function band(o){const b=[];for(const [u] of compo(o)){const a=D.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
 /* Anti-Radar-Raketen passen nur zu bestimmten Radarbändern, deshalb hängt die SEAD-Beladung vom Ziel ab */
 /* Waffenfamilien. Welche für ein Ziel taugt, entscheidet der Rechner aus Risiko, Einfachheit und Wirkung */
@@ -106,7 +109,7 @@ S.eg=(()=>{try{return localStorage.getItem('nefp-eg')==='0'?0:1}catch(e){return 
 S.pm=(()=>{try{return localStorage.getItem('nefp-pm')==='1'?1:0}catch(e){return 0}})();
 S.ter=(()=>{try{return localStorage.getItem('nefp-ter')==='0'?0:2}catch(e){return 2}})();
 function terBox(){const set=v=>{S.ter=v;try{localStorage.setItem('nefp-ter',v)}catch(e){}refresh(1)};return el('div',{class:'warnm'},el('b',{},_t('Gelände','Terrain')),el('div',{class:'seg'},[[2,_t('Lieber Wasser und flach','Prefer water and flat')],[0,_t('Auch durch Berge','Mountains are fine')]].map(([v,n])=>el('button',{type:'button','aria-pressed':String(S.ter===v),on:{click:()=>set(v)}},n))))}
-const st=()=>({ter:S.ter,eg:S.eg,map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:learned().filter(p=>p.c==='air'&&learnW(p)).map(p=>[p.x,p.z]),learn:learnPts(),fl:flId(),dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.live&&live.map===S.map&&S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
+const st=()=>({ter:S.ter,eg:S.eg,map:S.map,...cfg(),era:S.era,phase:S.phase,P:params(),kills:learned().filter(p=>p.c==='air'&&learnW(p)).map(p=>[p.x,p.z]),learn:learnPts().concat(rcPts()),fl:flId(),dead:S.dead,spawn:S.spawn,spots:S.spots,mv:S.live&&live.map===S.map&&S.mv||null,from:S.live&&live.from&&S.here?live.from:null});
 const LV=r=>r<.3?0:r<.8?1:r<1.7?2:3,LVT=[_t('Gut machbar',"Doable"),_t('Riskant',"Risky"),_t('Sehr riskant',"Very risky"),_t('Lass es',"Don't")];
 
 let lastCfg='',zones=null,busyT=0,shownOi=null;
@@ -134,7 +137,7 @@ let cfgOpen=0;async function needZones(){if(zones||busy||!loaded[S.map])return;c
 function drawBar(){const reset=()=>{S.oi=null;S.force=null;S.dead=[];S.spots=[];S.spawn=null;zones=null;adv=null;closeTip()},side=sideList()[S.side].n;
   const tg=(t,on,fn,c)=>el('button',{type:'button',class:'tgl','aria-pressed':String(!!on),on:{click:fn}},el('i',{style:`background:${c}`}),t);
   $('#mapbar').replaceChildren(tg('Route',S.rt,()=>{S.rt=S.rt?0:1;$('#profile').hidden=!S.rt;drawBar();setTimeout(resize);draw()},'var(--am)'),tg(_t('Zonen',"Zones"),S.zone,()=>{S.zone=S.zone?0:1;save();drawBar();draw();needZones()},'linear-gradient(90deg,#4fbf67 33%,#f2cf3f 33% 66%,#ef5a3c 66%)'),...drawBtns(),
-    el('button',{type:'button',class:'mchip','aria-expanded':String(!!cfgOpen),'aria-controls':'mission',on:{click:()=>{cfgOpen=cfgOpen?0:1;drawBar();if(cfgOpen)(async()=>{for(const k in D.maps)if(!loaded[k])await needMap(k).catch(()=>{})})()}}},el('b',{},D.maps[S.map].n),el('span',{},`${side}, ${S.foe==='west'?'NATO-SAMs':_t('Ost-SAMs',"Eastern SAMs")}, BR ${eraBR(S.era)}, ${PH[S.phase]}`),el('span',{class:'car','aria-hidden':'true'},'▾')));
+    el('button',{type:'button',class:'mchip','aria-expanded':String(!!cfgOpen),'aria-controls':'mission',on:{click:()=>{cfgOpen=cfgOpen?0:1;drawBar()}}},el('b',{},D.maps[S.map].n),el('span',{},`${side}, ${S.foe==='west'?'NATO-SAMs':_t('Ost-SAMs',"Eastern SAMs")}, BR ${eraBR(S.era)}, ${PH[S.phase]}`),el('span',{class:'car','aria-hidden':'true'},'▾')));
   const m=$('#mission');m.hidden=!cfgOpen;if(cfgOpen)m.replaceChildren(
     sel(_t('Karte',"Map"),S.map,Object.entries(D.maps).map(([k,m])=>[k,m.n]),v=>{S.map=v;reset();view=null;refresh()}),
     sel(_t('Mein Hauptflugfeld liegt im',"My main airfield is in the"),S.side,sideList().map((s,i)=>[i,s.n]),v=>{S.side=+v;reset();refresh()}),
@@ -157,7 +160,7 @@ function drawLeft(){const p=P[S.p],o=S.oi!=null?objs()[S.oi]:null,role=S.role&&S
   const warn=!p.rw?_t('Kein Radarwarner',"No radar warning receiver"):_t(`Radarwarner${p.maw?' und Raketenwarner':''}`,`Radar warning${p.maw?" and missile warning":''}`);
   const blind=[];if(p.rw){const tm=cfg().team;for(const q of objs())if(q.t!==tm&&(q.k==='sam_s'||q.k==='sam_l')&&!p.rw.includes(band(q))){const n=sys(q);if(!blind.includes(n))blind.push(n)}}
   const t=r?r.dist/1000/(p.v0*.85)*60:0,fuel=r?Math.ceil(t*1.35+6):0,fo=[20,30,45,60].find(x=>x>=fuel)||60;
-  const kids=[el('div',{class:'hero'},p.hi?el('img',{src:`img/hero/${(p.hb||S.p).toLowerCase()}.webp`,alt:p.f}):null,el('h2',{},p.f),el('dl',{class:'facts'},el('dt',{},_t('BR (Realistisch)',"BR (Realistic)")),el('dd',{},brT(p.br)),el('dt',{},_t('Tempo im Tiefflug',"Speed at low level")),el('dd',{},_t(`etwa ${nf(Math.round(p.v0/50)*50)} km/h`,`about ${nf(Math.round(p.v0/50)*50)} km/h`)),el('dt',{},_t('Warnung',"Warning")),el('dd',{},warn,blind.length?el('span',{class:'rd'},_t(`, meldet aber nicht: ${blind.join(', ')}`,`, but does not detect: ${blind.join(', ')}`)):null),p.lo?el('dt',{},_t('Tarnung',"Stealth")):null,p.lo?el('dd',{},_t('Radar sieht dich deutlich später',"Radar sees you much later")):null),el('button',{class:'link',type:'button',style:'margin-top:8px',on:{click:()=>show('tree')}},_t('Anderes Flugzeug',"Different aircraft")))];
+  const kids=[el('div',{class:'hero'},p.hi?el('img',{src:`img/hero/${(p.hb||S.p).toLowerCase()}.webp`,alt:p.f}):null,el('h2',{},p.f),el('dl',{class:'facts'},el('dt',{},_t('BR (Realistisch)',"BR (Realistic)")),el('dd',{},brT(p.br)),el('dt',{},_t('Tempo im Tiefflug',"Speed at low level")),el('dd',{},_t(`etwa ${nf(Math.round(p.v0/50)*50)} km/h`,`about ${nf(Math.round(p.v0/50)*50)} km/h`)),el('dt',{},_t('Warnung',"Warning")),el('dd',{},warn,blind.length?el('span',{class:'rd'},_t(`, meldet aber nicht: ${blind.join(', ')}`,`, but does not detect: ${blind.join(', ')}`)):null),p.lo?el('dt',{},_t('Tarnung',"Stealth")):null,p.lo?el('dd',{},_t('Radar lockt dich später',"Radar locks you later")):null),el('button',{class:'link',type:'button',style:'margin-top:8px',on:{click:()=>show('tree')}},_t('Anderes Flugzeug',"Different aircraft")))];
   const here=o&&role===roleOf(o.k);kids[0].append(garageButton(S.p,'gbtn'));
   const sec=el('div',{class:'sec'},el('h3',{},here?_t(`Bewaffnung für ${oname(o)}`,`Loadout for ${oname(o)}`):_t('Bewaffnung',"Loadout")),el('div',{class:'seg'},Object.keys(ROLE).map(k=>el('button',{type:'button','aria-pressed':String(k===role),disabled:!loadFor(k,o),on:{click:()=>pickRole(k)}},ROLE[k]))));
   if(alt&&alt.w.length){sec.append(wcards(alt));
@@ -271,7 +274,7 @@ function drawRight(){if((S.tab==='live'||S.tab==='team')&&held&&Date.now()-held<
   const good=ranks.filter(q=>S.pm||LV(q.risk)<3).slice(0,7),bad=ranks.filter(q=>['sam_s','sam_l','airfield','main','ewr'].includes(O[q.oi].k)&&LV(q.risk)===3).sort((a,b)=>b.risk-a.risk).slice(0,5);
   if(!P[S.p].nk)kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Lohnende Ziele',"Worthwhile targets")),pmBox(),good.length?el('ul',{class:'tl'},good.map(row)):el('p',{},_t('Mit diesem Flugzeug gibt es hier gerade kein sicheres Ziel. Flieg Luftkampf über der eigenen Linie oder warte, bis SAMs gefallen sind.',"There is no safe target for this aircraft right now. Fly air combat above your own line or wait until SAMs have fallen."))));
   if(bad.length&&!P[S.p].nk)kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Finger weg',"Stay away")),el('ul',{class:'tl'},bad.map(row))));
-  kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Gegnerische Jäger',"Enemy fighters")),el('p',{class:'mu'},(heat[0]?.fw||0)>.4?_t('Die orangen Pfeile zeigen, wo Gegner in den ausgewerteten Gefechten wirklich geflogen sind. Wo Daten fehlen, sind sie geschätzt.','The orange arrows show where enemies really flew in the evaluated matches. Where data is missing they are estimates.'):_t('Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase.',"The game does not publish flight paths. The orange arrows are an estimate from spawn fields, front line and game phase."))));kids.push(nukePick(),flBox(),learnBox());
+  kids.push(el('div',{class:'sec','data-t':'ziele'},el('h3',{},_t('Gegnerische Jäger',"Enemy fighters")),el('p',{class:'mu'},(heat[0]?.fw||0)>.4?_t('Die orangen Pfeile zeigen, wo Gegner in den ausgewerteten Gefechten wirklich geflogen sind. Wo Daten fehlen, sind sie geschätzt.','The orange arrows show where enemies really flew in the evaluated matches. Where data is missing they are estimates.'):_t('Das Spiel veröffentlicht keine Flugwege. Die orangen Pfeile sind eine Schätzung aus Startfeldern, Front und Spielphase.',"The game does not publish flight paths. The orange arrows are an estimate from spawn fields, front line and game phase."))));kids.push(nukePick(),flBox(),rcList(),learnBox());
   shell([S.tab==='auftrag'?pathBox():null,S.tab==='auftrag'||S.tab==='ziele'?agBox():null,S.tab==='auftrag'||S.tab==='ziele'?fellBox():null,S.tab==='auftrag'?dbBox():null,S.tab==='auftrag'||S.tab==='ziele'?nukeBox():null,S.tab==='auftrag'?advBox():null,...kids.filter(k=>k&&k.dataset.t===S.tab),S.tab==='auftrag'?el('div',{class:'sec go'},el('button',{class:'btn pri',type:'button',on:{click:()=>rightTab('plan')}},_t('Flugplan ansehen',"View flight plan"))):null])}
 /* Zielart links gewaehlt: bestes Ziel dieser Art nehmen, Route und Waffe folgen. Luftkampf hat kein Bodenziel und zeigt nur die Beladung */
 function pickRole(k){const O=objs(),o=S.oi!=null?O[S.oi]:null;if(k==='air'){S.role=k;S.roleFor=S.oi;return drawLeft()}if(o&&roleOf(o.k)===k){S.role=null;return drawLeft()}
@@ -295,7 +298,8 @@ function heatImg(){if(heat.img)return heat.img;const h=heat[S.hl]||heat[0];if(!h
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const s=S.layers.sam?Math.min(1,h.sam[j*n+i]/.16):0,a=S.layers.air?Math.min(1,h.air[j*n+i]):0,k=((n-1-j)*n+i)*4;
     const as=s>.02?.10+.45*Math.sqrt(s):0,aa=a>.12?.5*(a-.12):0,t=as+aa*(1-as);if(!t)continue;d.data[k]=(238*as+255*aa*(1-as))/t;d.data[k+1]=(60*as+150*aa*(1-as))/t;d.data[k+2]=(52*as+30*aa*(1-as))/t;d.data[k+3]=t*255}
   x.putImageData(d,0,0);return heat.img=c}
-let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();paintProfile()});ovDraw()}
+let raf=0;/* nur zeichnen, was man sieht: nicht, solange Garage oder Baum offen ist oder das Fenster verdeckt */
+function draw(){if(S.view==='plan'&&!document.hidden&&!raf)raf=requestAnimationFrame(()=>{raf=0;paint();paintProfile()});ovDraw()}
 function txt(t,x,y,c='#fff',f=600,sz=13,al='center'){cx.font=`${f} ${sz}px BSC,sans-serif`;cx.textAlign=al;cx.textBaseline='middle';cx.lineWidth=3.5;cx.lineJoin='round';cx.strokeStyle='#0c1216dd';cx.strokeText(t,x,y);cx.fillStyle=c;cx.fillText(t,x,y)}
 function arrow(x,y,a,s,c){cx.save();cx.translate(x,y);cx.rotate(a);cx.beginPath();cx.moveTo(s,0);cx.lineTo(-s*.7,s*.72);cx.lineTo(-s*.7,-s*.72);cx.closePath();cx.fillStyle=c;cx.fill();cx.restore()}
 function visible(o){const L=S.layers;if(o.me)return true;if(S.rt&&S.oi!=null&&o===objs()[S.oi])return true;if(['sam_s','sam_l','airfield','main','ewr'].includes(o.k))return true;if(o.k==='ship')return true;if(o.k==='cover'||o.k==='spaa')return L.near&&view.s>.0055;return !!L.obj}
@@ -327,6 +331,7 @@ function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=objs()
     (r.steps||=stepsOf(r)).forEach((s,i)=>{if(!s.pt||(s.back&&i!==step&&view.s<.012))return;const px=X(s.pt[0]),py=Z(s.pt[1]),on=i===step;cx.beginPath();cx.arc(px,py,on?14:10.5,0,7);cx.fillStyle=s.hit?'#f0564a':s.back?'#e6ecef':'#ffb52e';cx.fill();cx.lineWidth=2;cx.strokeStyle='#0c1216';cx.stroke();cx.font=`600 ${on?16:13}px BSC`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle=s.hit?'#fff':'#1b1405';cx.fillText(i+1,px,py+.5)});
     if(profX!=null){const q=posAt(r,profX);if(q){cx.beginPath();cx.arc(X(q[0]),Z(q[1]),7,0,7);cx.fillStyle='#fff';cx.fill();cx.lineWidth=3;cx.strokeStyle='#0c1216';cx.stroke()}}}
   for(const p of learned()){const w=learnW(p);if(p.c==='spot'&&!w)continue;const x=X(p.x),y=Z(p.z);if(w){cx.beginPath();cx.arc(x,y,5500*view.s,0,7);cx.fillStyle='#ff9d3a22';cx.fill();cx.strokeStyle='#ff9d3a88';cx.lineWidth=1.2;cx.stroke()}if(p.c==='spot'){txt(_t('Flugabwehr','Air defence')+' '+p.n+'×',x,y,'#ffd3ce',500,12);continue}cx.lineWidth=6;for(const s of['#0c1216',w?'#ff9d3a':'#8a97a1']){cx.beginPath();cx.moveTo(x-7,y-7);cx.lineTo(x+7,y+7);cx.moveTo(x+7,y-7);cx.lineTo(x-7,y+7);cx.strokeStyle=s;cx.stroke();cx.lineWidth=3}}
+  rcPaint();
   // Maßstab
   const kmp=[1,2,5,10,20,50].find(k=>k*1000*view.s>70)||50,wd=kmp*1000*view.s;cx.fillStyle='#e6ecef';cx.fillRect(CW-wd-14,CH-14,wd,2.5);txt(kmp+' km',CW-14-wd/2,CH-24,'#e6ecef',500,13)}
 function posAt(r,d){let s=0;for(const l of r.legs){if(s+l.d>=d){const f=(d-s)/l.d;return[l.a[0]+(l.b[0]-l.a[0])*f,l.a[1]+(l.b[1]-l.a[1])*f]}s+=l.d}return null}
