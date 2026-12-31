@@ -204,3 +204,11 @@ Die Zusatzrechnungen laufen im zweiten Worker aus `js/team.js`.
 - Die Kartendaten kennen nur den Rundkurs. Zeigt die Spielkarte ein Schiff, wird es dem passenden Kurs zugeordnet (Symbol, Abstand, erwartete Stelle) und danach mit gemessenem Tempo weitergerechnet.
 - `S.mv[i][3] = 1`: Stelle bekannt, der Rechner nimmt nur diesen Punkt als Gefahr statt des ganzen Kurses. Nach 15 Minuten ohne Sicht wieder den ganzen Kurs.
 - Noch nicht gesichtete Schiffe sind bei laufendem Live blass.
+
+## Commander-Modus, Flugfeldsperre und Nuke-Alarm
+
+- `js/locks.js`: Nach einem Tod ist dasselbe Flugzeug 480 s auf seinem Startfeld gesperrt (`afterRespawnDelaySec`). `st().not` nimmt diese Felder aus der Planung. Ob die Zeit ab Start oder Tod zählt, ist nicht belegt: angenommen wird der Tod, bis ein früherer Start am selben Feld das Gegenteil zeigt (`nefp-lockb`).
+- `js/command.js`: Vorschlag vor jedem Start (Feld, Flugzeug, Beladung, Ziel), allein über die Garage, im Team zum Auftrag des Commanders. Rechnet nur am Boden und auf dem zweiten Rechenkern.
+- `js/icept.js`: Abfangrechnung ohne Oberfläche, `ICP.assign` verteilt die Aufgaben. Tempo, Schussweiten und der Abwurfabstand von 4 km sind Schätzungen.
+- `js/alarm.js`: Erkennung (Kartensymbol, ☢ im Protokoll, Teamchat, Knopf, Mitspieler), Spuren der Gegnerflugzeuge, Anzeige und Ansagen. Im Team steht der Plan in `plan.nk`, die Meldung eines Mitspielers in `state.nk`.
+- Ansagen `w_*`/`x_*` stehen im Block `nuke1` von `tools/voice.mjs`. Ohne Aufnahme spielt der Alarmton.

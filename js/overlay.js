@@ -11,6 +11,7 @@ async function ovOpen(){if(OV.w){OV.w.close();return}let w=null;
   const b=(t,l,fn)=>{const q=d.createElement('button');q.type='button';q.textContent=t;q.setAttribute('aria-label',l);q.onclick=()=>{fn(q);ovDraw()};bar.append(q);return q},zoom=f=>{OV.km=Math.max(10,Math.min(260,OV.km*f));try{localStorage.setItem('nefp-over',OV.km)}catch(e){}};
   const z=b(_t('Zonen','Zones'),_t('Zonen','Zones'),q=>{S.zone=S.zone?0:1;q.setAttribute('aria-pressed',String(!!S.zone));save();if(S.p){drawBar();needZones();draw()}});z.setAttribute('aria-pressed',String(!!S.zone));b('−',_t('Verkleinern','Zoom out'),()=>zoom(1.4));b('+',_t('Vergrößern','Zoom in'),()=>zoom(1/1.4));
   for(const [k,t]of[['ping',_t('Gepingt','Pinged')],['lock',_t('Gelockt','Locked')]])b(t,t,q=>{if(rcHit(k)){const o=q.textContent;q.textContent=RC.e?`${RC.e.s} ✓`:'✓';setTimeout(()=>q.textContent=o,2500)}});
+  b('☢',_t('Gegnerische Atombombe melden','Report enemy nuke'),q=>{if(NW.on)nwEnd('me');else nwStart('me')});
   d.body.append(c,bar);w.addEventListener('resize',ovDraw);w.addEventListener('wheel',e=>{zoom(Math.exp(e.deltaY*.0014));ovDraw()},{passive:true});w.addEventListener('pagehide',()=>{OV.w=OV.c=null;ovBtn()});
   if(!live.on)liveOn(1);ovBtn();ovDraw();if(!ovCan)ovNote(_t('Dieser Browser kann Fenster nicht im Vordergrund halten. In Chrome oder Edge bleibt die Karte über dem Spiel.','This browser cannot keep windows on top. In Chrome or Edge the map stays above the game.'));else ovNote('')}
 /* der Takt des neuen Fensters laeuft weiter, auch wenn das Spiel die Webseite verdeckt */

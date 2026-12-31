@@ -20,6 +20,9 @@ const VO=(()=>{const o={
     off:['Turn away and stay low.','Off, stay low.'],bdone:['Baiting complete. Get out of there.','Decoy, abort.'],late:['You are late. Speed up.','Buster.'],early:['You are early. Hold outside the red zone.','Early, anchor.'],
     m_sat:['Saturation weapons are in the air. Get ready to go in.','Weapons away, push.'],m_sead:['Anti radar missiles are in the air.','Magnum away.'],m_bait:['The bait is drawing fire.','Decoy active.'],join:['A teammate has joined.','Wingman joined.'],lead:['You are the commander now.','You have the lead.']};
   for(const k in T){o['t_'+k]=T[k][0];o['u_'+k]=T[k][1]}
+  /* Atombombe und Commander: w_ ganze Saetze, x_ kurz */
+  const N={alarm:['Enemy nuclear bomber detected.','Nuke hostile.'],int:['You are the interceptor. Full afterburner.','Commit. Gate.'],cut:['Get in front of it and block its path.','Cutoff. Gate.'],cov:['Keep enemy fighters away from the interceptor.','Escort.'],go:['You cannot reach it in time. Continue your mission.','Skip it. Resume.'],out:['Leave the airfield now.','Scramble. Clear the field.'],jet:['Drop your ground weapons now.','Jettison, jettison.'],fire:['In range. Fire.','In range. Shoot.'],dead:['Nuclear bomber down.','Splash nuke.'],orders:['New orders on your screen. Check them before you spawn.','New tasking on screen.']};
+  for(const k in N){o['w_'+k]=N[k][0];o['x_'+k]=N[k][1]}
   for(let i=1;i<=12;i++)o['s_c'+i]=NUM[i]+" o'clock,";for(const d of DST){o['v_d'+d]=NUM[d]+(d>1?' kilometers.':' kilometer.');o['c_n'+d]=NUM[d]+'.'}
   for(const s of SECS)o['v_t'+s]='in '+NUM[s]+' seconds.';for(const l of LOWS){o['v_l'+l]='Descend below '+NUM[l]+' meters.';if(!o['c_n'+l])o['c_n'+l]=NUM[l]+'.'}
   for(let h=10;h<=360;h+=10)o['s_h'+h]=String(h).padStart(3,'0').split('').map(q=>DIG[+q]).join(' ')+'.';return o})();

@@ -24,7 +24,7 @@ function navGoal(){const q=TM.mine,s=tmLeft(q),[mx,mz]=live.pos;if(q&&q.r==='bai
   const lay=L[i+1].l;let w;if(lay===0)w={g:lowAlt()};else{const s0=(GD.ph?r.dIn:0)+best.s,p=r.prof.reduce((a,b)=>Math.abs(b[0]-s0-2500)<Math.abs(a[0]-s0-2500)?b:a);w={a:altStep(Math.max(p[2],p[1]+(lay>1?2500:700)))}}
   return{hd:bear(x,z),w,off:best.d,ph:GD.ph,end:Math.hypot(L[L.length-1].x-mx,L[L.length-1].z-mz)<(GD.ph?4000:1200)}}
 const altStep=v=>ALTS.find(a=>a>=v-100)||ALTS[ALTS.length-1];
-function guide(){if(!live.nav||!live.on||!ok()||!live.pos||!live.mv||live.mv.v<60||live.map!==S.map||!S.p||busy||live.ask)return;const now=Date.now();
+function guide(){if(live.on&&ok()&&live.map===S.map&&nwGuide())return;if(!live.nav||!live.on||!ok()||!live.pos||!live.mv||live.mv.v<60||live.map!==S.map||!S.p||busy||live.ask)return;const now=Date.now();
   /* Gefahr zuerst: solange ein Ausweichkurs gilt oder gerade gewarnt wurde, keine zweite Richtung */
   if(gd.adv||gd.ev&&gd.evn>=2&&gd.ev.at-now<14e3||now-(gd.sp?.[0]||0)<8e3)return;
   const n=navGoal();if(!n||n.near||n.end)return;
@@ -42,7 +42,7 @@ function teamCall(key,prio=2,tone=null){if(!live.pos||live.tv==='off')return;snd
   /* laeuft gerade etwas gleich Wichtiges, kurz spaeter noch einmal, Zeitpunkte aber nie verspaetet */
   if(!speak([id],prio,tone)&&!/^(go|ready|min|half)/.test(key))setTimeout(()=>speak([id],prio,tone),2600)}
 /* Auftrag begleiten: Zeit, Tempo, was die anderen gerade tun */
-function teamGuide(){const q=TM.mine,s=tmLeft(q);if(!live.pos||!q||s==null||!tmSame())return;const at=TM.plan.s.find(a=>a.g===q.g).at,A=TM.said,k=q.g+q.r;
+function teamGuide(){const q=TM.mine,s=tmLeft(q);if(!live.pos||!q||s==null||!tmSame()||nwBusy())return;const at=TM.plan.s.find(a=>a.g===q.g).at,A=TM.said,k=q.g+q.r;
   /* der Zeitpunkt darf sich beim Planen verschieben, ohne dass alles noch einmal kommt */
   if(A.k!==k||at>A.at+60e3&&A.go){TM.said={k,at,min:s<55,half:s<27,ready:s<8,go:s<-3,off:s<-14,mate:0,pace:0};return}A.at=at;const once=(n,c,key,p,t)=>{if(!A[n]&&c){A[n]=1;teamCall(key,p,t)}};
   /* was die anderen tun, hilft vor allem dem, der danach hineingeht */
