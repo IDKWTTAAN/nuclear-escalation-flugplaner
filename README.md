@@ -191,11 +191,13 @@ Die Zusatzrechnungen laufen im zweiten Worker aus `js/team.js`.
 - Höchstens zwei Karten im Speicher, Sichtlinien höchstens 64 MB je Rechner, der zweite Rechner endet nach drei Minuten ohne Arbeit.
 - Die große Karte wird nur gezeichnet, wenn sie zu sehen ist.
 
-## Konvois merken (`js/convoy.js`)
+## Fahrzeuge verfolgen (`js/units.js`)
 
-- Jedes gesichtete Fahrzeug bleibt in `live.cv`, bis das Kampfprotokoll es als zerstört meldet, es abgehakt wird, das Gefecht wechselt oder es 30 Minuten niemand gesehen hat. Überlebt Tod und Neuladen (`sessionStorage`).
-- Wer sich beim Hinsehen bewegt hat, wird geradeaus weitergerechnet, höchstens 4 km. Hohles Quadrat: zuletzt gesehen. Lkw-Zeichen: vermutete Stelle, das ist auch der Zielpunkt der Route. Der Kreis ist die Unsicherheit, geschätzt mit 20 km/h.
-- `veh` in `names.json`: Namen der Lkw und Panzer im Protokoll mit Art und Team. Ist ein Abschuss nicht eindeutig, bleibt das Fahrzeug stehen.
+- Jedes gesichtete Bodenfahrzeug des Gegners steht einzeln in `live.gv`, bis das Protokoll es als zerstört meldet, es abgehakt wird oder das Gefecht wechselt. Fahrende werden bis zum wahrscheinlichen Ziel weitergerechnet (gestrichelt, „geschätzt“) und nach 45 Minuten ohne Sicht vergessen, stehende nie.
+- **Abschüsse:** Das Protokoll nennt keinen Ort. Verschwindet im selben Moment an genau einer Stelle ein passendes Symbol, ist es sicher. Sonst entscheidet bei eigenen Abschüssen die Entfernung. Bei fremden bleibt die Stellung stehen und bekommt ein Fragezeichen.
+- **Punkte:** Symbole, die auf dem Bildschirm näher als 20 px liegen, werden zu einem Punkt mit Zahl. Der Zoom geht bis 1 px je Meter.
+- **Patch 2.63.0.54:** Die Orte der SAM-Stellungen sind unverändert, nur die Fahrzeuge darin sind gedreht und weiter verteilt (`dyn_sam_site_wide_arragement`, `shouldRandomRotation`). `ma` in `maps.json` sind die möglichen Plätze von Raketenwerfern, taktischen Raketen und Küstenbatterien aus der Mission.
+- `veh` in `names.json`: Lkw und Panzer im Protokoll mit Art und Team.
 
 ## Schiffe (`js/ships.js`)
 

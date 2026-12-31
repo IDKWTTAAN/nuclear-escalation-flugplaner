@@ -1,6 +1,6 @@
 'use strict';
 /* Bei jeder Änderung hier und in index.html hochzählen, sonst zeigen Browser bis zu 10 Minuten alte Dateien */
-const VER='?v=46';
+const VER='?v=47';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==='on')for(const x in a.on)e.addEventListener(x,a.on[x]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k])}e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 const nf=(n,d=0)=>n.toLocaleString(_t('de-DE',"en-GB"),{minimumFractionDigits:d,maximumFractionDigits:d}),km=m=>nf(m/1000,m<9950?1:0)+' km';
@@ -85,7 +85,7 @@ const baseN=()=>D.maps[S.map].v[cfg().variant].length;
 const compo=o=>D.comps[o.e[S.era]];
 function sys(o){for(const [u] of compo(o))for(const [k,n] of SYS)if(u.includes(k))return n;return null}
 function shortUnits(o){return compo(o).filter(([u])=>D.aa[u]?.w.length).map(([u,n])=>`${n>1?n+'× ':''}${D.aa[u].n.replace(/["„“]/g,'')}`).join(', ')}
-function oname(o){if(o.ping)return _t('Dein Punkt',"Your point");if(o.live&&o.k==='spaa')return`${o.n>1?o.n+'× ':''}${_t('Flugabwehr','Air defence')} (${_t('gesichtet','spotted')})`;if(o.ids)return cvName(o);if(o.me)return`${KIND[o.k]} (${o.live?'live':_t('markiert',"marked")})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?_t('Träger ',"Carrier "):'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
+function oname(o){if(o.ping)return _t('Dein Punkt',"Your point");if(o.ids)return cvName(o);if(o.me)return`${KIND[o.k]} (${o.live?'live':_t('markiert',"marked")})`;if(o.k==='sam_s'||o.k==='sam_l')return`${sys(o)||'SAM'} ${o.k==='sam_l'?'ABCDEFGH'[o.i-1]:o.i%10===9&&o.i>9?6:o.i}`;if(o.k==='main')return KIND.main;if(o.k==='ship')return(o.c==='aircraftcarrier'?_t('Träger ',"Carrier "):'')+(compo(o).map(([u])=>D.aa[u]?.n)[0]||KIND.ship).replace(/["„“]/g,'');return`${KIND[o.k]} ${o.i||''}`.trim()}
 function weaponsOf(o){const b={};for(const [u] of compo(o))for(const w of D.aa[u]?.w||[])if(!b[w.k]||b[w.k].r<w.r)b[w.k]={...w,n:D.aa[u].n.replace(/["„“]/g,'')};return Object.values(b).sort((a,c)=>c.r-a.r)}
 function params(){const p=P[S.p],c=p.cm||{},n=Object.values(c).reduce((a,b)=>a+b,0);const cc=n-(c.flare||0)-(c.flare_large||0),ff=n-(c.chaff||0)-(c.chaff_large||0);return{v0:p.v0,chaff:cc>0?1:0,flare:ff>0?1:0,rwr:p.rw?1:0,maw:p.maw?1:0,lo:rcLo(S.p),cv:p.cv?1:0,a2a:p.lo_.air&&p.lo_.air.w.some(([b])=>W[b].k==='aam_arh')?1:0}}
 function band(o){const b=[];for(const [u] of compo(o)){const a=D.aa[u];if(a){if(o.k==='ewr')b.push(...a.sb);else if(!/chusam|samp/.test(u)&&a.w.length||/radar_(5n63|snr|an_mpq_(33|46|53))|fcs/.test(u))b.push(...a.tb)}}return b.includes(8)?8:b.includes(6)?6:5}
@@ -303,7 +303,7 @@ function draw(){if(S.view==='plan'&&!document.hidden&&!raf)raf=requestAnimationF
 function txt(t,x,y,c='#fff',f=600,sz=13,al='center'){cx.font=`${f} ${sz}px BSC,sans-serif`;cx.textAlign=al;cx.textBaseline='middle';cx.lineWidth=3.5;cx.lineJoin='round';cx.strokeStyle='#0c1216dd';cx.strokeText(t,x,y);cx.fillStyle=c;cx.fillText(t,x,y)}
 function arrow(x,y,a,s,c){cx.save();cx.translate(x,y);cx.rotate(a);cx.beginPath();cx.moveTo(s,0);cx.lineTo(-s*.7,s*.72);cx.lineTo(-s*.7,-s*.72);cx.closePath();cx.fillStyle=c;cx.fill();cx.restore()}
 function visible(o){const L=S.layers;if(o.me)return true;if(S.rt&&S.oi!=null&&o===objs()[S.oi])return true;if(['sam_s','sam_l','airfield','main','ewr'].includes(o.k))return true;if(o.k==='ship')return true;if(o.k==='cover'||o.k==='spaa')return L.near&&view.s>.0055;return !!L.obj}
-function mark(o,i,t){const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)return;const foe=o.t!==t,dead=S.dead.includes(i);if(dead&&live.dead[i]?.af)return;const c=dead?'#7d8a93':foe?'#f0564a':'#59b2f2',z=Math.max(.8,Math.min(1.35,view.s/.007)),r=8*z;cx.lineWidth=1.6;cx.strokeStyle='#0c1216';cx.fillStyle=c;cx.globalAlpha=dead?.6:shOf(o)===0?.42:foe?1:.85;cx.beginPath();
+function mark(o,i,t){if(o.ids)return;/* zeichnet units.js */const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)return;const foe=o.t!==t,dead=S.dead.includes(i);if(dead&&live.dead[i]?.af)return;const c=dead?'#7d8a93':foe?'#f0564a':'#59b2f2',z=Math.max(.8,Math.min(1.35,view.s/.007)),r=8*z;cx.lineWidth=1.6;cx.strokeStyle='#0c1216';cx.fillStyle=c;cx.globalAlpha=dead?.6:shOf(o)===0||gvUnseen(o,i)?.42:view.s>.08&&live.gv.some(m=>m.hs===i)?.3:foe?1:.85;cx.beginPath();
   if(o.k==='airfield'||o.k==='main'){const q=o.rw?.[0],a=q?Math.atan2(-(q[3]-q[1]),q[2]-q[0]):0;cx.save();cx.translate(x,y);cx.rotate(a);const w=(o.k==='main'?15:12)*z,h=3.6*z;cx.rect(-w,-h,2*w,2*h);cx.fill();cx.stroke();cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(-w+3,0);cx.lineTo(w-3,0);cx.strokeStyle='#fff';cx.lineWidth=1.3;cx.stroke();cx.restore();cx.setLineDash([])}
   else if(o.k==='sam_s'||o.k==='sam_l'){const q=o.k==='sam_l'?r*1.35:r*1.1;cx.moveTo(x,y-q);cx.lineTo(x+q,y+q*.8);cx.lineTo(x-q,y+q*.8);cx.closePath();cx.fill();cx.stroke()}
   else if(o.k==='ewr'){cx.arc(x,y,r*.95,0,7);cx.fill();cx.stroke();cx.beginPath();cx.arc(x,y,r*.42,0,7);cx.fillStyle='#0c1216';cx.fill()}
@@ -312,7 +312,8 @@ function mark(o,i,t){const x=X(o.x),y=Z(o.z);if(x<-40||y<-40||x>CW+40||y>CH+40)r
   else if(o.k==='convoy'||o.k==='column'){cvMark(x,y,z,o.k==='column')}
   else{cx.rect(x-r*.62,y-r*.62,r*1.24,r*1.24);cx.fill();cx.stroke()}
   if(dead){cx.beginPath();cx.moveTo(x-r,y-r);cx.lineTo(x+r,y+r);cx.moveTo(x+r,y-r);cx.lineTo(x-r,y+r);cx.lineWidth=2.4;cx.strokeStyle='#e6ecef';cx.stroke()}
-  cx.globalAlpha=1;const lab=o.me&&!(o.k==='spaa'&&o.live&&S.spots.some(q=>q.ids&&Math.hypot(q.x-o.x,q.z-o.z)<2000))||(o.k==='sam_s'||o.k==='sam_l')&&foe?view.s>.0042:view.s>.012&&o.k!=='cover'&&o.k!=='spaa';
+  cx.globalAlpha=1;const lab=o.me&&!o.ids||(o.k==='sam_s'||o.k==='sam_l')&&foe?view.s>.0042:view.s>.012&&o.k!=='cover'&&o.k!=='spaa';
+  if(!dead&&live.on&&live.open.some(q=>q.nr&&q.cand[0]===i))txt('?',x+r*1.5,y-r*1.2,'#ffd84a',700,19);
   if(lab&&(i!==S.oi||!S.rt))txt(oname(o),x,y+r*1.9+3,foe?'#ffd3ce':'#cfe8fb',500,13)}
 function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=objs(),r=routes[S.mode];cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,CW,CH);
   const x0=X(-m.half),y0=Z(m.half),w=2*m.half*view.s;cx.imageSmoothingQuality='high';if(imgs[S.map]){cx.drawImage(imgs[S.map],x0,y0,w,w);cx.fillStyle='#0c12163d';cx.fillRect(x0,y0,w,w)}
@@ -336,16 +337,16 @@ function paint(){if(!view||!CW||!D)return;const m=D.maps[S.map],c=cfg(),O=objs()
   // Maßstab
   const kmp=[1,2,5,10,20,50].find(k=>k*1000*view.s>70)||50,wd=kmp*1000*view.s;cx.fillStyle='#e6ecef';cx.fillRect(CW-wd-14,CH-14,wd,2.5);txt(kmp+' km',CW-14-wd/2,CH-24,'#e6ecef',500,13)}
 function posAt(r,d){let s=0;for(const l of r.legs){if(s+l.d>=d){const f=(d-s)/l.d;return[l.a[0]+(l.b[0]-l.a[0])*f,l.a[1]+(l.b[1]-l.a[1])*f]}s+=l.d}return null}
-function nearest(px,py){let b=null,bd=20;objs().forEach((o,i)=>{if(!visible(o)||live.dead[i]?.af&&S.dead.includes(i))return;const d=Math.hypot(X(o.x)-px,Z(o.z)-py)-(o.k==='cover'||o.k==='spaa'?-6:0);if(d<bd){bd=d;b=i}});return b}
+function nearest(px,py){let b=null,bd=20;objs().forEach((o,i)=>{if(!visible(o)||o.ids||live.dead[i]?.af&&S.dead.includes(i))return;const d=Math.hypot(X(o.x)-px,Z(o.z)-py)-(o.k==='cover'||o.k==='spaa'?-6:0);if(d<bd){bd=d;b=i}});return b}
 function tipHtml(i,open){const o=objs()[i],mine=o.t===cfg().team,ws=weaponsOf(o),q=ranks.find(r=>r.oi===i);
   const k=[el('h3',{},(mine?_t('Eigen: ',"Friendly: "):'')+oname(o))];if(ws.length)k.push(...ws.slice(0,3).map(w=>el('p',{},`${w.n}: ${km(w.r)}`,el('span',{class:'mu'},` ${GK[w.k]}`))));
   if(q)k.push(el('p',{},lvEl(q.risk),_t(`, ${nf(q.pts)} Punkte`,`, ${nf(q.pts)} points`)));
   k.push(...shTip(o));if(o.k==='ship'&&!mine)k.push(el('p',{class:'mu'},_t('Schiffe schießen auf dich und auf deine Munition. Nicht auf das Schiff zufliegen: Quer dazu, 90°, trifft es kaum.',"Ships shoot at you and at your munitions. Do not fly towards the ship: at 90° across, it hardly ever hits.")));
   if(!mine&&o.k!=='ship')k.push(el('p',{class:'mu'},why(o)[0].toUpperCase()+why(o).slice(1)+'.'));
   if(mine&&o.c==='aircraftcarrier')k.push(el('p',{class:'mu'},P[S.p].cv?_t('Startplatz und Landebahn für dein Flugzeug. Er fährt seine Route ab.',"Spawn and runway for your aircraft. It sails along its route."):_t('Startplatz nur für trägerfähige Flugzeuge, deins gehört nicht dazu.',"Spawn for carrier aircraft only, yours is not one.")));
-  if(o.live&&o.k==='spaa')k.push(...seenTip(o));if(o.ids)k.push(...cvTip(o));
+  if(o.ids)k.push(...cvTip(o));k.push(...siteTip(o,i));if(live.open.some(q=>q.nr&&q.cand[0]===i))k.push(el('p',{class:'am'},_t('Hier wurde vermutlich etwas zerstört, sicher ist es nicht. Bis du es bestätigst, gilt die Stellung als aktiv.','Something was probably destroyed here, but it is not certain. Until you confirm, the site counts as active.')));
   if(open){const row=el('div',{class:'row'});if(!mine&&(roleOf(o.k)!=='sea'||PREF.sea.some(f=>lo(f+'_sea'))))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>target(i)}},_t('Route hierhin',"Route here")));
-    if(o.live){if(o.k==='spaa')row.append(...seenBtns(o));else row.append(...cvBtns(o))}else if(o.me)row.append(el('button',{class:'btn',type:'button',on:{click:()=>delSpot(i)}},_t('Löschen',"Delete")));
+    if(o.live){row.append(...cvBtns(o))}else if(o.me)row.append(el('button',{class:'btn',type:'button',on:{click:()=>delSpot(i)}},_t('Löschen',"Delete")));
     else if(!mine||['airfield','main'].includes(o.k))row.append(el('button',{class:'btn',type:'button',on:{click:()=>kill(i)}},S.dead.includes(i)?_t('Steht wieder',"Back up"):_t('Ist zerstört',"Is destroyed")));
     if(mine&&(['airfield','main'].includes(o.k)||o.c==='aircraftcarrier'&&P[S.p].cv))row.append(el('button',{class:'btn pri',type:'button',on:{click:()=>{const on=S.spawn!==i;S.spawn=on?i:null;closeTip();if(on)advise(i);else{adv=null;refresh()}}}},S.spawn===i?_t('Startfeld automatisch wählen',"Choose start field automatically"):_t('Ich starte hier',"I start here")));
     if(row.children.length)k.push(row)}return k}
@@ -382,15 +383,16 @@ function zoneImg(){const lv=!!(live.on&&live.path);if(zones.img&&zones.lv===lv)r
 function closeTip(){openTip=null;$('#tip').hidden=true}
 const ptr=new Map();let moved=0,pinch=0;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.offsetX,e.offsetY]);moved=0;pinch=0});
-cv.addEventListener('pointermove',e=>{if(!view)return;const p=ptr.get(e.pointerId);if(!p){if(DR.on){$('#tip').hidden=true;return}const n=nearest(e.offsetX,e.offsetY);cv.classList.toggle('hit',n!=null);if(openTip==null){if(n!=null&&e.pointerType==='mouse')placeTip(n);else $('#tip').hidden=true}return}
+cv.addEventListener('pointermove',e=>{if(!view)return;const p=ptr.get(e.pointerId);if(!p){if(DR.on){$('#tip').hidden=true;return}const gv=gvHit(e.offsetX,e.offsetY),n=nearest(e.offsetX,e.offsetY);cv.classList.toggle('hit',n!=null||!!gv);if(openTip==null){if(gv&&e.pointerType==='mouse')gvTipAt(gv);else if(n!=null&&e.pointerType==='mouse')placeTip(n);else $('#tip').hidden=true}return}
   if(ptr.size===2){const o=[...ptr.entries()].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(p[0]-o[0],p[1]-o[1]),d1=Math.hypot(e.offsetX-o[0],e.offsetY-o[1]);zoomAt(d1/d0,(e.offsetX+o[0])/2,(e.offsetY+o[1])/2);moved=99}
   else{const dx=e.offsetX-p[0],dy=e.offsetY-p[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>5&&!drawMove(e)){view.x-=dx/view.s;view.z+=dy/view.s;closeTip();draw()}}
   ptr.set(e.pointerId,[e.offsetX,e.offsetY])});
 const up=e=>{const was=ptr.has(e.pointerId);ptr.delete(e.pointerId);if(was&&view&&e.type!=='pointercancel'&&drawUp(e,moved<=5))return;if(!was||moved>5||e.type==='pointercancel'||!view)return;const x=e.offsetX,y=e.offsetY;
   if(pinMode){const L=LRN[learnKey()]||=[],i=L.findIndex(p=>Math.hypot(X(p.x)-x,Z(p.z)-y)<14);i>=0?L.splice(i,1):L.push({x:Math.round(ux(x)),z:Math.round(uz(y)),c:'me',n:1,at:Date.now()});learnSave();setPin(false);refresh(1);return}
+  const gv=gvHit(x,y);if(gv){gvClick(gv);return}
   const n=nearest(x,y);if(n==null){if(openTip!=null){closeTip();draw();return}if(loaded[S.map])spotTip(ux(x),uz(y));return}openTip=n;placeTip(n,1)};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{if(openTip==null)$('#tip').hidden=true});
-function zoomAt(f,x,y){const wx=ux(x),wz=uz(y);view.s=Math.max(CW/600000,Math.min(.12,view.s*f));view.x=wx-(x-CW/2)/view.s;view.z=wz-(CH/2-y)/view.s;closeTip();draw()}
+function zoomAt(f,x,y){const wx=ux(x),wz=uz(y);view.s=Math.max(CW/600000,Math.min(1,view.s*f));view.x=wx-(x-CW/2)/view.s;view.z=wz-(CH/2-y)/view.s;closeTip();draw()}
 cv.addEventListener('wheel',e=>{e.preventDefault();if(view)zoomAt(Math.exp(-e.deltaY*.0014),e.offsetX,e.offsetY)},{passive:false});
 cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(k&&view){e.preventDefault();view.x+=k[0]*60/view.s;view.z+=k[1]*60/view.s;draw()}if(e.key==='+')zoomAt(1.3,CW/2,CH/2);if(e.key==='-')zoomAt(1/1.3,CW/2,CH/2)});
 $$('#zoom button').forEach(b=>b.addEventListener('click',()=>{const z=+b.dataset.z;z?zoomAt(z>0?1.5:1/1.5,CW/2,CH/2):(routes.length?fitRoute():fit(),draw())}));

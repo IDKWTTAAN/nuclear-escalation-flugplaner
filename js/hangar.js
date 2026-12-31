@@ -1,8 +1,8 @@
 /* 3D-Halle der Garage. Wird erst geladen, wenn die Garage geoeffnet wird */
 import * as T from './vendor/three.min.js';
-import {build} from './models.js?v=46';
-import {finish,AISLE as AI,TURN} from './finish.js?v=46';
-import {detail,detailOf,drop,isNear,purge} from './detail.js?v=46';
+import {build} from './models.js?v=47';
+import {finish,AISLE as AI,TURN} from './finish.js?v=47';
+import {detail,detailOf,drop,isNear,purge} from './detail.js?v=47';
 /* Zuletzt noetige Sparstufe merken, damit die Halle beim naechsten Mal nicht erst ruckelt und sich dann anpasst */
 const mem=v=>{try{if(v==null)return+localStorage.getItem('nefp-hq')||0;localStorage.setItem('nefp-hq',v)}catch(e){return 0}};
 const WALL=40,HIGH=22,still=matchMedia('(prefers-reduced-motion: reduce)');

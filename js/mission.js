@@ -35,7 +35,7 @@ function chPlan(){if(!chOn())return null;const O=objs(),c=S.ch,L=c.s.filter(q=>q
 /* ---------- 4. Was zuerst? ---------- */
 /* Nahbereichsabwehr direkt neben einer Stellung, mit Lage aus Sicht des Anflugs */
 function guardsOf(o,h){const t=cfg().team,sn=Math.sin(h),cs=Math.cos(h),L=[];objs().forEach((q,i)=>{if(q===o||q.t===t||S.dead.includes(i)||q.k!=='cover'&&q.k!=='spaa'&&!(q.me&&q.k==='spaa'))return;const dx=q.x-o.x,dz=q.z-o.z,d=Math.hypot(dx,dz);if(d>1500)return;const U=compo(q).map(([u])=>u).filter(u=>D.aa[u]?.w.length);if(!U.length&&!q.live&&!q.me)return;
-    L.push({i,q,d,r:dx*cs-dz*sn,f:dx*sn+dz*cs,n:U.length?[...new Set(U.map(dName))].join(' + '):oname(q),R:Math.max(0,...U.flatMap(u=>D.aa[u].w.map(w=>w.r))),cmd:U.some(u=>D.aa[u].w.some(w=>w.k!=='gun')),seen:q.live||live.aa.some(m=>m.vis&&Math.hypot(m.x-q.x,m.z-q.z)<250)})});
+    L.push({i,q,d,r:dx*cs-dz*sn,f:dx*sn+dz*cs,n:U.length?[...new Set(U.map(dName))].join(' + '):oname(q),R:Math.max(0,...U.flatMap(u=>D.aa[u].w.map(w=>w.r))),cmd:U.some(u=>D.aa[u].w.some(w=>w.k!=='gun')),seen:q.live||live.gv.some(m=>m.vis&&m.k==='spaa'&&Math.hypot(m.x-q.x,m.z-q.z)<250)})});
   /* zuerst die mit Raketen, dann die, an der man zuerst vorbeikommt */
   return L.sort((a,b)=>b.cmd-a.cmd||b.R-a.R||a.f-b.f)}
 function where(g){const m=Math.max(50,Math.round(g.d/50)*50),s=Math.abs(g.r)>g.d*.38?(g.r>0?_t('rechts','to the right'):_t('links','to the left')):'',f=Math.abs(g.f)>g.d*.38?(g.f<0?_t('davor','in front'):_t('dahinter','behind')):'';return g.d<90?_t('mitten in der Stellung','in the middle of the site'):`${m} m ${[s,f].filter(Boolean).join(_t(' und ',' and '))}`}
