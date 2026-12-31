@@ -8,7 +8,7 @@ class Engine{
   /* Karte wieder freigeben, die gerade niemand braucht */
   drop(id){delete this.maps[id];this.cache={};this.cb=0;if(this.fv&&this.fv.m.def.id===id){this.fk=null;this.fv=null;this.wish=null;this.zk=null;this.zv=null}}
   setMap(id,def,rgba){ // rgba: Hoehenraster als RGBA-Bytes
-    const h=new Uint16Array(HN*HN),w=new Uint8Array(HN*HN);for(const k in this.cache)if(k.startsWith(id+'|'))delete this.cache[k];
+    const h=new Uint16Array(HN*HN),w=new Uint8Array(HN*HN);for(const k in this.cache)if(k.startsWith(id+'|')){this.cb-=this.cache[k].t.byteLength;delete this.cache[k]}
     /* Zeile 0 der Rasterdatei ist Norden, im Rechner ist Zeile 0 Sueden (z waechst nach Norden) */
     for(let y=0;y<HN;y++)for(let x=0;x<HN;x++){const i=y*HN+x,q=((HN-1-y)*HN+x)*4;h[i]=rgba[q]*256+rgba[q+1];w[i]=rgba[q+2]>127?1:0}
     this.maps[id]={def,h,w};
@@ -23,12 +23,13 @@ class Engine{
   alt(m,l,c){const g=m.g[c];return l===0?m.g0[c]+(m.wa[c]?SEA:LAND):l===1?Math.max(2500,g+700):Math.max(9000,g+2500)}
   /* Sichtlinientabelle: ab welcher Hoehe (ueber NN) ist ein Ziel vom Radar aus sichtbar */
   polar(m,x,z,r){
-    const key=m.def.id+'|'+Math.round(x)+'|'+Math.round(z)+'|'+r;if(this.cache[key])return this.cache[key];
-    const n=Math.ceil(r/STEP),t=new Int16Array(AZ*n),h0=this.H(m,x,z)+12;
+    /* eine Tabelle je Punkt, die laengste gilt auch fuer kuerzere Reichweiten */
+    const key=m.def.id+'|'+Math.round(x)+'|'+Math.round(z);const old=this.cache[key];if(old&&old.n*STEP>=r){/* zuletzt benutzt nach hinten */delete this.cache[key];return this.cache[key]=old}
+    if(old){this.cb-=old.t.byteLength;delete this.cache[key]}const n=Math.ceil(r/STEP),t=new Int16Array(AZ*n),h0=this.H(m,x,z)+12;
     for(let a=0;a<AZ;a++){const q=a/AZ*2*Math.PI,dx=Math.sin(q)*STEP,dz=Math.cos(q)*STEP;let s=-9;
       for(let k=1;k<=n;k++){t[a*n+k-1]=Math.max(-32000,Math.min(32000,h0+s*k*STEP));const v=(this.H(m,x+dx*k,z+dz*k)-h0)/(k*STEP);if(v>s)s=v}}
-    /* Sichtlinien duerfen hoechstens 64 MB belegen */
-    this.cb+=t.byteLength;if(this.cb>64e6){this.cache={};this.cb=t.byteLength}
+    /* Sichtlinien duerfen hoechstens 80 MB belegen */
+    this.cb+=t.byteLength;if(this.cb>80e6)for(const k in this.cache){this.cb-=this.cache[k].t.byteLength;delete this.cache[k];if(this.cb<72e6)break}
     return this.cache[key]={x,z,n,t,h0};
   }
   see(p,x,z,alt){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),k=Math.min(p.n-1,Math.floor(d/STEP));let a=Math.round((Math.atan2(dx,dz)/(2*Math.PI)+1)*AZ)%AZ;return alt>=p.t[a*p.n+k]}
@@ -224,7 +225,7 @@ class Engine{
   /* o.way: eigener Punkt, dorthin wird geflogen statt nur bis auf Waffenreichweite */
   relOf(st,o,L){return o.way?[[0,0,.7,0],[1,0,.7,0],[2,0,.7,0]]:Engine.release(L.k,{...L.w,far:this.isArh(st,o)})}
   relCells(F,st,o,rel){
-    const m=F.m,out=[],pol=this.polar(m,o.x,o.z,60000);
+    const m=F.m,out=[],see=rel.filter(q=>q[3]).map(q=>q[2]*1000),/* nur so weit rechnen, wie die Waffe eine Sichtlinie braucht */pol=see.length?this.polar(m,o.x,o.z,Math.ceil((Math.max(...see,m.cell*1.05)+500)/1e4)*1e4):null;
     for(const [l,a,b,los] of rel){const R=Math.ceil(b*1000/m.cell)+1,cc=this.cellOf(m,o.x,o.z),ci=cc%N,cj=(cc/N)|0;
       const lo=Math.max(0,a*1000-m.cell*.6),hi=Math.max(b*1000,m.cell*1.05);
       for(let j=Math.max(1,cj-R);j<=Math.min(N-2,cj+R);j++)for(let i=Math.max(1,ci-R);i<=Math.min(N-2,ci+R);i++){
@@ -296,7 +297,7 @@ class Engine{
     const res=[];for(const i of Object.keys(w).map(Number).filter(i=>i!==oi&&O[i]&&O[i].k!=='airfield'&&O[i].k!=='main'&&!(O[i].me&&!O[i].live)).sort((a,b)=>w[b]-w[a]).slice(0,6)){const q=this.best2({...s0,dead:[...(st.dead||[]),i]},oi,c);if(!q)continue;const g=r.risk-q.risk;if(g>Math.max(.12,r.risk*.12))res.push({oi:i,gain:+g.toFixed(3),from:r.risk,to:q.risk,red:[r.red,q.red]})}
     return res.sort((a,b)=>b.gain-a.gain).slice(0,3)}
   rank(st,roles){
-    const F=this.field(st),W=2.4,av=Engine.av(st),mk=JSON.stringify([this.fk,st.spawn,st.from,st.mv,roles,st.eg]);if(this.mk===mk)return this.mv;
+    const F=this.field(st),W=2.4,av=Engine.av(st),mk=JSON.stringify([this.fk,st.spawn,st.not,st.from,st.mv,roles,st.eg]);if(this.mk===mk)return this.mv;
     const G=this.net_(st,F,W),res=[],SP=this.spawns(st,F);
     this.obs(st).forEach((o,oi)=>{
       if(o.t===st.team||o.me&&!o.live||![...(o.live?['convoy','column','ship']:[]),'sam_s','sam_l','ewr','fuel','ammo','base','airfield','main','strong','cover','spaa','mlrs','tbm','coast'].includes(o.k)||st.dead&&st.dead.includes(oi))return;
@@ -365,13 +366,13 @@ class Engine{
   describe(st,F,r){
     const pop=r.o.way?0:this.pop(F,(q=>q.l*N*N+this.cellOf(F.m,q.x,q.z))(r.inn[r.inn.length-1]),r.L.k);
     const m=F.m,T=F.T,legs=[],prof=[];let dist=0,risk=0,fr=0,sr=0;
-    const pol=T.map(t=>t.pts.map(p=>this.polar(m,p[0],p[1],t.r)));
+    const pol=T.map(t=>t.pts.map(p=>({h0:this.H(m,p[0],p[1])+12,p:null}))),see=(ti,pi,x,z,al)=>{const q=pol[ti][pi],t=T[ti],p=t.pts[pi];return this.see(q.p||=this.polar(m,p[0],p[1],t.r),x,z,al)};
     const go=(pts,ph)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b.x-a.x,b.z-a.z);
       if(d<1){continue}
       const la=a.l,l=b.l,n=Math.max(2,Math.ceil(d/400)),seen={},hid={},ux=(b.x-a.x)/d,uz=(b.z-a.z)/d,ca=ux*ux-uz*uz,cb=2*ux*uz;let nt=0,sea=0,val=0,rs=0,rf=0,mxg=-1e9;
       for(let k=0;k<=n;k++){const f=k/n,x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f,c=this.cellOf(m,x,z),g=this.H(m,x,z);mxg=Math.max(mxg,g);
         const lw=m.wa[c]?SEA:LAND;if(m.wa[c])sea++;{const n5=[c,c-3,c+3,c-3*N,c+3*N].filter(q=>q>=0&&q<N*N);val+=n5.reduce((q,e)=>q+m.g[e],0)/n5.length-m.g0[c]}if((f<.5?la:b.l)===0&&this.net[0][c])nt++;const HL=q=>q===0?g+lw:Math.max(g+lw,this.alt(m,q,c)),l=f<.5?la:b.l,al=HL(la)+(HL(b.l)-HL(la))*f;let lock=0;
-        T.forEach((t,ti)=>t.pts.forEach((p,pi)=>{const dd=Math.hypot(x-p[0],z-p[1],al-pol[ti][pi].h0);if(dd>this.reach(t,l)||dd<t.min*.8)return;const v=this.see(pol[ti][pi],x,z,al),B=v?seen:hid;if(!B[ti]||B[ti]>dd)B[ti]=dd;if(v&&this.low(t,st.P,dd)>.4)lock=Math.max(lock,t.k==='sarh'||t.k==='arh'?(l===0?1:3):t.k==='gun'?1:2)}));
+        T.forEach((t,ti)=>t.pts.forEach((p,pi)=>{const dd=Math.hypot(x-p[0],z-p[1],al-pol[ti][pi].h0);if(dd>this.reach(t,l)||dd<t.min*.8)return;const v=see(ti,pi,x,z,al),B=v?seen:hid;if(!B[ti]||B[ti]>dd)B[ti]=dd;if(v&&this.low(t,st.P,dd)>.4)lock=Math.max(lock,t.k==='sarh'||t.k==='arh'?(l===0?1:3):t.k==='gun'?1:2)}));
         rs+=(F.sam[l][c]+F.qa[l][c]*ca+F.qb[l][c]*cb)/(n+1)*d/1000;rf+=F.F.f[c]*(l?.105:.05)/(n+1)*d/1000;
         prof.push([Math.round(dist+d*f),Math.round(g),Math.round(al),lock,ph,+F.F.f[c].toFixed(2)])}
       dist+=d;risk+=rs+rf;sr+=rs;fr+=rf;
@@ -390,7 +391,7 @@ class Engine{
   /* Teamplanung: fuer jeden Mitspieler alle brauchbaren Waffen gegen dieses Ziel mit Risiko, Weg und Abfangquote.
      bait: Punkt am Rand der Reichweite, an dem einer das Radar beschaeftigt, abseits des Angriffswegs */
   team(st,oi,list){
-    const m=[];let far=null;for(const q of list){const s={...st,P:q.P,from:q.from||null,spawn:q.from?null:q.spawn??null},o=this.obs(s)[oi],role=Engine.roleFor(o.k),L=[];
+    const m=[];let far=null;for(const q of list){const s={...st,P:q.P,from:q.from||null,not:q.not||null,spawn:q.from?null:q.spawn??null},o=this.obs(s)[oi],role=Engine.roleFor(o.k),L=[];
       for(const c of this.cands(s,o,q.roles)){const r=this.route(s,oi,c,'safe');if(!r)continue;const i=this.shoot(s,o,c),inn=r.legs.filter(a=>a.ph===0).reduce((a,b)=>a+b.d,0);L.push({f:c.f,k:c.k,n:c.n||1,m:c.w?.m||0,risk:r.risk,d:r.rel.d,l:r.rel.l,way:Math.round(inn),p:i.p,hit:i.hit,fit:this.fit(s,o,role,c),start:r.start});if(r.rel.l===0||!far)far=r.inn[Math.max(0,r.inn.length-2)]}
       m.push({id:q.id,o:L})}
     const s0={...st,P:list[0].P,from:null},F=this.field(s0),o=this.obs(s0)[oi],g=this.guard(s0,o);let bait=null;
@@ -436,7 +437,7 @@ class Engine{
   /* Karte der fliegbaren Zonen im Tiefflug. Klassen: 0 gruen, 1 gelb, 2 rot, 3 tiefrot, 4 dauerhaft tiefrot */
   static cls(v){return v<.012?0:v<.05?1:v<.12?2:3}
   zones(st){
-    const F=this.field(st),m=F.m,h=m.def.half,A=m.def.area,NN=N*N,key=this.fk+'|'+st.spawn+'|'+st.from+'|'+st.P.cv+JSON.stringify(st.mv||0);if(this.zk===key)return this.zv;
+    const F=this.field(st),m=F.m,h=m.def.half,A=m.def.area,NN=N*N,key=this.fk+'|'+st.spawn+'|'+st.not+'|'+st.from+'|'+st.P.cv+JSON.stringify(st.mv||0);if(this.zk===key)return this.zv;
     const rate=F.sam[0],perm=new Float32Array(NN),top=new Float32Array(NN).fill(1e5),by={};
     for(const t of F.T){
       if(t.o.k==='airfield'||t.o.k==='main')this.each(m,t,st.P,[0],(c,l,v)=>{perm[c]+=v});

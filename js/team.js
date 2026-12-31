@@ -16,7 +16,7 @@ const tmPlane=u=>P[u]?.n||_t('noch kein Flugzeug','no aircraft yet');
 async function tmMarks(){if(!live.on||!live.raw.length)return[];let i=live.raw.length-1;while(i>0&&!(live.raw[i-1].time>live.raw[i].time+30))i--;const N=new Set;for(const q of live.raw.slice(i))for(const m of String(q.msg||'').replace(/[\u200b\t]/g,' ').matchAll(/(\S+) \([^()]+\)/g))N.add(m[1]);
   const L=[...N].slice(-40),sig=S.map+L.join();if(TM.mkS===sig)return TM.mk;const d=new Date(srv()).toISOString().slice(0,10);
   TM.mk=await Promise.all(L.map(async n=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${d}|${S.map}|${n}`)))].slice(0,6).map(b=>b.toString(16).padStart(2,'0')).join('')));TM.mkS=sig;return TM.mk}
-function tmState(){const p=live.on&&ok()&&live.map===S.map?live.pos:null;return{u:S.p||null,x:p?.[0],z:p?.[1],h:live.H??undefined,v:p?live.tas:undefined,d:p&&live.hd!=null?live.hd/rad:undefined,a:p?1:0,f:live.g?.min??undefined}}
+function tmState(){const p=live.on&&ok()&&live.map===S.map?live.pos:null;return{u:S.p||null,x:p?.[0],z:p?.[1],h:live.H??undefined,v:p?live.tas:undefined,d:p&&live.hd!=null?live.hd/rad:undefined,a:p?1:0,f:live.g?.min??undefined,...(S.p?(g=>({ld:g.ld,wr:p?g.R:g.Ra}))(nwGear()):{}),lk:lkNow(S.p),nk:nwState()}}
 async function tmSync(op='sync',arg=null){if(!TM.up&&TM.up!==null)return;if(TM.b){if(op!=='sync')setTimeout(()=>tmSync(op,arg),400);return}TM.b=1;
   if(!TM.id||!TM.key){TM.id=crypto.randomUUID();TM.key=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');tmSave()}
   const plan=TM.send;try{const r=await fetch('/api/team',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(12000),body:JSON.stringify({id:TM.id,key:TM.key,op,arg,name:TM.name||live.me||'Pilot',map:S.map,side:S.side,open:!!TM.open,marks:TM.open?await tmMarks():[],state:tmState(),plan:tmLead()?plan:null})});
@@ -25,7 +25,7 @@ async function tmSync(op='sync',arg=null){if(!TM.up&&TM.up!==null)return;if(TM.b
     if(!d.room){TM.plan=null;TM.mine=null}else if(!tmLead()||!TM.plan)TM.plan=d.room.plan;if(TM.on!==(d.room&&!d.room.auto?1:0)){TM.on=d.room&&!d.room.auto?1:0;tmSave()}
     if(d.room&&d.room.code!==TM.hi&&TM.mem.length>1){TM.hi=d.room.code;if(live.pos){live.msg={text:_t(`Team mit ${TM.mem.filter(m=>m.id!==TM.id).map(m=>m.name).join(', ')}.`,`Team with ${TM.mem.filter(m=>m.id!==TM.id).map(m=>m.name).join(', ')}.`),prio:1,t:Date.now()};teamCall('join',1,'connected')}}
     {const l=tmLead()&&TM.mem.length>1;if(l&&TM.wasLead===0)teamCall('lead',2,'team_new');if(TM.room&&TM.mem.length>1)TM.wasLead=l?1:0}
-    tmApply()}catch(e){if(TM.up!==0)TM.err=_t('Der Teamserver antwortet gerade nicht. Ich versuche es weiter.','The team server is not answering right now. Still trying.')}
+    tmApply();nwTeam()}catch(e){if(TM.up!==0)TM.err=_t('Der Teamserver antwortet gerade nicht. Ich versuche es weiter.','The team server is not answering right now. Still trying.')}
   TM.b=0;TM.next=Date.now()+(TM.err&&!TM.room?15e3:TM.mem.length>1?2500:TM.room?6e3:12e3);tmBox();draw()}
 const tmActive=()=>TM.up!==0&&(TM.on||TM.room||TM.open&&live.on&&ok()&&live.map);
 /* laeuft auch im Hintergrund, weil hud() vom Takt der Live-Verbindung kommt */
@@ -40,23 +40,23 @@ function tmWorker(){clearTimeout(twT);twT=setTimeout(twEnd,18e4);if(tw)return tw
 async function tmEngine(id){const w=tmWorker();await w.init;await(w.maps[id]||=(async()=>{const h=await loadImg(`data/h_${id}.webp${VER}`),x=el('canvas',{width:2048,height:2048}).getContext('2d',{willReadFrequently:true});x.drawImage(h,0,0);await w.go('map',{id,rgba:x.getImageData(0,0,2048,2048).data})})());return w}
 const tmFoe=i=>i!=null&&objs()[i]&&objs()[i].t!==cfg().team&&!S.dead.includes(i);
 async function tmPlan(){if(TM.pb||!S.p||busy)return;const M=TM.mem.filter(m=>m.map===S.map&&m.side===S.side&&m.age<30&&P[m.state?.u]?.lo_);if(M.length<2)return;
-  const sig=JSON.stringify([S.map,S.side,S.foe,S.era,S.phase,S.oi,S.dead.length,TM.ov,TM.tg,M.map(m=>[m.id,m.state.u,m.state.a])]),now0=Date.now();if(sig===TM.psig&&now0-TM.pat<10e3||now0-(TM.pat||0)<2500)return;TM.pb=1;TM.psig=sig;TM.pat=now0;
+  const sig=JSON.stringify([S.map,S.side,S.foe,S.era,S.phase,S.oi,S.dead.length,TM.ov,TM.tg,M.map(m=>[m.id,m.state.u,m.state.a,m.state.a?0:(m.state.lk||[]).join()])]),now0=Date.now();if(sig===TM.psig&&now0-TM.pat<10e3||now0-(TM.pat||0)<2500)return;TM.pb=1;TM.psig=sig;TM.pat=now0;
   try{flId();const w=await tmEngine(S.map);await flTo(w);const me=M.find(m=>m.id===TM.id)||M[0],dist=(a,b)=>a.state.x==null||b.state.x==null?0:Math.hypot(a.state.x-b.state.x,a.state.z-b.state.z),L=[me,...M.filter(m=>m!==me).sort((a,b)=>dist(a,me)-dist(b,me))];
     const O=objs(),used=new Set,out=[],s=[];let k=0,g=0;
     for(const n of TEAM.groups(L.length)){const G=L.slice(k,k+n);k+=n;let oi=tmFoe(TM.tg[g])?TM.tg[g]:g===0&&tmFoe(S.oi)?S.oi:(ranks.find(q=>!used.has(q.oi)&&tmFoe(q.oi)&&!/^(cover|spaa|strong)$/.test(O[q.oi].k))||{}).oi;if(oi==null){g++;continue}used.add(oi);
-      const old=TM.slots[g],key=oi+G.map(m=>m.id+m.state.u).join()+G.map(m=>TM.ov[m.id]||'').join(),t0=srv();
+      const old=TM.slots[g],key=oi+G.map(m=>m.id+m.state.u+(m.state.a?'':(m.state.lk||[]).join('.'))).join()+G.map(m=>TM.ov[m.id]||'').join(),t0=srv();
       /* kurz vor dem Angriff wird nichts mehr umgestellt */
       if(old&&old.key===key&&old.at&&t0>old.at-45e3&&t0<old.at+40e3){old.s.lock=1;out.push(...old.o);s.push(old.s);g++;continue}
-      const e=await w.go('team',{st:{...st(),spawn:null,from:null},oi,list:G.map(m=>({id:m.id,...asPlane(m.state.u,()=>({P:params(),roles:roleSet()})),from:m.state.a&&m.state.x!=null?[m.state.x,m.state.z]:null}))});if(!tmLead()||!O[oi])return;
+      const e=await w.go('team',{st:{...st(),spawn:null,from:null},oi,list:G.map(m=>({id:m.id,...asPlane(m.state.u,()=>({P:params(),roles:roleSet()})),from:m.state.a&&m.state.x!=null?[m.state.x,m.state.z]:null,not:m.state.lk||[]}))});if(!tmLead()||!O[oi])return;
       const ov={};G.forEach(m=>{if(TM.ov[m.id])ov[m.id]=TM.ov[m.id]});let a=TEAM.assign(e,ov);if(old&&old.key===key){const b=TEAM.assign(e,old.rol);if(b.s>a.s-.06)a=b}
       const air=G.some(m=>m.state.a),vel=m=>Math.max(m.state.a&&m.state.v||0,P[m.state.u].v0*.85)/3.6;let T=20;
       const o=a.w.map(q=>{const m=G.find(m=>m.id===q.m.id),fl=TEAM.fly(q.o),bp=q.r==='bait'?e.bait:null,way=q.o?q.o.way:Math.hypot((bp?bp[0]:O[oi].x)-(m.state.x??O[oi].x),(bp?bp[1]:O[oi].z)-(m.state.z??O[oi].z)),eta=way/vel(m)+(m.state.a?0:75),rel=Math.round(q.e-fl);if(q.r!=='cover')T=Math.max(T,eta-rel+15);
         const lw=q.o&&asPlane(m.state.u,()=>strike(lo(famKey(q.o.f,roleOf(O[oi].k),band(O[oi])))));
-        return{id:m.id,r:q.r,g,oi,x:Math.round(O[oi].x),z:Math.round(O[oi].z),t:'',f:q.o?q.o.f:null,n:q.o?q.o.n:null,w:q.o?lw?.n||'':'',d:q.o?Math.round(q.o.d):null,e:rel,bx:bp?bp[0]:null,bz:bp?bp[1]:null,bh:bp?bp[2]:null,bs:bp?String(bp[3]):'',k:q.o?q.o.l:null}});
+        return{id:m.id,r:q.r,g,oi,x:Math.round(O[oi].x),z:Math.round(O[oi].z),t:'',f:q.o?q.o.f:null,n:q.o?q.o.n:null,w:q.o?lw?.n||'':'',d:q.o?Math.round(q.o.d):null,e:rel,bx:bp?bp[0]:null,bz:bp?bp[1]:null,bh:bp?bp[2]:null,bs:bp?String(bp[3]):'',k:q.o?q.o.l:null,sp:m.state.a?null:q.o?.start>=0?q.o.start:nwStarts(m.state.lk||[],P[m.state.u].cv).map(s=>[Math.hypot(s.x-O[oi].x,s.z-O[oi].z),s.i]).sort((a,b)=>a[0]-b[0])[0]?.[1]??null}});
       let at=air?Math.round(srv()+T*1e3):null;if(at&&old&&old.key===key&&old.at>srv()&&Math.abs(at-old.at)<20e3)at=old.at;
       const sl={g,at,lock:0,p:a.p};TM.slots[g]={key,at,o,s:sl,rol:Object.fromEntries(o.map(q=>[q.id,q.r]))};out.push(...o);s.push(sl);g++}
     for(const x in TM.slots)if(+x>=g)delete TM.slots[x];
-    TM.plan=TM.send={map:S.map,side:S.side,foe:S.foe,era:S.era,at:Math.round(srv()),o:out,s};TM.next=0;tmApply();tmBox();draw()
+    TM.plan=TM.send={map:S.map,side:S.side,foe:S.foe,era:S.era,at:Math.round(srv()),o:out,s,nk:NW.on?NW.pk:null};TM.next=0;tmApply();tmBox();draw()
   }catch(e){console.error('Teamplan:',e)}finally{TM.pb=0}}
 
 /* ---------- Eigener Auftrag ---------- */
@@ -65,7 +65,7 @@ const tmSame=()=>!!TM.plan&&TM.plan.map===S.map&&TM.plan.side===S.side&&TM.plan.
 function tmApply(){const q=TM.plan?.o.find(q=>q.id===TM.id)||null;TM.mine=q;if(!q||!S.p||!tmSame())return;const k=[q.oi,q.x>>11,q.f,q.r].join();if(k===TM.done)return;
   if(live.pos&&q.r!==TM.roleSaid){TM.roleSaid=q.r;live.msg={text:_t(`Neuer Auftrag: ${ROLN[q.r]}.`,`New task: ${ROLN[q.r]}.`),prio:2,t:Date.now()};teamCall('new_'+q.r,2,'team_new')}TM.done=k;if(!TM.follow)return;
   const er=!live.on&&S.era!==TM.plan.era&&erasFor(P[S.p].br).includes(TM.plan.era)&&!tmLead();if(er)S.era=TM.plan.era;
-  const i=tmFind(q);if(i==null)return;const f=q.f&&q.f!=='gun'?q.f:null;if(!er&&S.oi===i&&(S.fam===f||S.force===f||!f))return;if(S.oi!==i&&tmLead()&&q.g===0)return;S.oi=i;S.force=f;S.role=null;closeTip();refresh(S.tab==='team'||S.live)}
+  const i=tmFind(q);if(i==null)return;const f=q.f&&q.f!=='gun'?q.f:null;if(!er&&S.oi===i&&(S.fam===f||S.force===f||!f))return;if(S.oi!==i&&tmLead()&&q.g===0)return;S.oi=i;S.force=f;S.role=null;if(q.sp!=null&&!live.pos)S.spawn=q.sp;closeTip();refresh(S.tab==='team'||S.live)}
 /* Sekunden bis zum Ausloesen (bzw. bis zum Koeder) */
 const tmLeft=q=>{const s=q&&TM.plan?.s.find(s=>s.g===q.g);return s?.at?(s.at+q.e*1e3-srv())/1e3:null};
 const tmT=s=>s>=100?_t(`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')} min`,`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')} min`):`${Math.max(0,Math.ceil(s))} s`;
@@ -94,7 +94,7 @@ function paintTeam(){if(!TM.room)return;const nm=id=>TM.mem.find(m=>m.id===id);
 function tmInvite(){if(!TM.inv||S.p||$('#tminv'))return;$('#livenote').before(el('div',{id:'tminv',class:'tminv'},_t(`Du bist in das Team ${TM.inv} eingeladen. Such dir ein Flugzeug aus, dann kannst du beitreten.`,`You are invited to team ${TM.inv}. Pick an aircraft, then you can join.`)))}
 /* Name der Stellung nach dem BR-Bereich des Commanders */
 function tmName(o){const e=S.era;S.era=TM.plan?.era??e;try{return oname(o)}finally{S.era=e}}
-function tmOrder(q){const O=objs(),i=tmFind(q),o=i!=null?O[i]:null,t=o?tmName(o):_t('Punkt des Commanders',"the commander's point"),w=q.w?`${q.n}× ${q.w}`:_t('Bordkanone','gun'),d=q.d!=null?km(q.d):'',L=[],W=r=>tmWho(q,r),bs=q.r==='bait'&&q.bs&&+q.bs<baseN()&&O[+q.bs]?tmName(O[+q.bs]):t;
+function tmOrder(q){const O=objs(),i=tmFind(q),o=i!=null?O[i]:null,t=o?tmName(o):_t('Punkt des Commanders',"the commander's point"),w=q.w?`${q.n}× ${q.w}`:_t('Bordkanone','gun'),d=q.d!=null?km(q.d):'',L=[q.sp!=null&&!live.pos&&O[q.sp]?_t(`Spawne auf ${oname(O[q.sp])}.`,`Spawn at ${oname(O[q.sp])}.`):''],W=r=>tmWho(q,r),bs=q.r==='bait'&&q.bs&&+q.bs<baseN()&&O[+q.bs]?tmName(O[+q.bs]):t;
   if(q.r==='sat')L.push(_t(`Wirf ${w} auf ${t}, alle direkt hintereinander, ab ${d}. Nichts aufsparen: Die Abwehr soll so viele Waffen gleichzeitig sehen, dass sie nicht mehr hinterherkommt.`,`Release ${w} at ${t}, all in quick succession, from ${d}. Hold nothing back: the defence should face so many weapons at once that it cannot keep up.`),W('strike')?_t(`${W('strike')} geht direkt danach rein. Zu früh oder zu spät geworfen, und die Flugabwehr schießt auf ihn.`,`${W('strike')} goes in right behind. Release too early or too late and the air defence shoots at them.`):'');
   if(q.r==='strike')L.push(_t(`Greif ${t} mit ${w} an, auslösen ab ${d}.`,`Attack ${t} with ${w}, release from ${d}.`),W('sat')?_t(`Bleib tief und außerhalb der roten Zone, bis ${W('sat')} geworfen hat. Dann ist die Abwehr mit den Waffen beschäftigt, und du gehst rein.`,`Stay low and outside the red zone until ${W('sat')} has released. The defence is then busy with those weapons, and you go in.`):W('sead')?_t(`Warte, bis ${W('sead')} die Anti-Radar-Raketen abgefeuert hat, dann rein.`,`Wait until ${W('sead')} has fired the anti-radiation missiles, then go in.`):W('bait')?_t(`${W('bait')} lenkt das Radar von der anderen Seite ab. Komm nicht aus seiner Richtung.`,`${W('bait')} distracts the radar from another side. Do not come from their direction.`):'');
   if(q.r==='sead')L.push(_t(`Schieß ${w} auf das Radar bei ${t}, ab ${d}. Danach sofort abdrehen und tief gehen.`,`Fire ${w} at the radar at ${t}, from ${d}. Then turn away at once and get low.`),_t('Triffst du das Radar, können die Werfer nicht mehr lenken.','If the radar is hit, the launchers can no longer guide.'));

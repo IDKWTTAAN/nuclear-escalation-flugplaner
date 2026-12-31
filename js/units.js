@@ -6,7 +6,7 @@
 live.gv=[];live.gm={};live.gmT=0;let gvId=0,GVG=[];const GV_OLD=45*60e3,GV_V=5.6,GV_MOV=['mlrs','tbm','coast'];
 const aaUnit=u=>!!D.aa?.[u]||/^(SAM|SPAA)$/i.test(live.names?.icons?.[u]||'');
 const gvKind=q=>{if(!q.foe||q.type!=='ground_model')return null;if(/^Radar$/i.test(q.icon))return'radar';if(/^MLRS/i.test(q.icon))return'mlrs';if(/^TBM/i.test(q.icon))return'tbm';const k=LK(q);return k==='ship'?null:k};
-const aaClear=()=>{live.gv=[];live.gm={};live.gmT=0;shClear()};
+const aaClear=()=>{lkClear();nwClear();live.gv=[];live.gm={};live.gmT=0;shClear()};
 const ago=t=>{const s=(Date.now()-t)/1e3;return s<60?_t('gerade eben','just now'):_t(`vor ${Math.floor(s/60)} min`,`${Math.floor(s/60)} min ago`)};
 /* vermutete Stelle jetzt: in Fahrtrichtung bis zum Ziel, ohne erkennbares Ziel hoechstens 4 km */
 const gvEst=m=>!m.vis&&!!m.v;
